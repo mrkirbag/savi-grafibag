@@ -1,0 +1,11 @@
+---
+import { verificarToken } from '../utils/auth.js';
+
+const usuario = verificarToken(Astro.request);
+
+if (usuario) {
+    return Astro.redirect('/dashboard');
+}
+
+return Astro.redirect('/login');
+---

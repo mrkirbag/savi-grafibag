@@ -1,0 +1,18 @@
+---
+import { verificarToken } from '@/utils/auth.js';
+
+const usuario = verificarToken(Astro.request);
+if (!usuario) {
+    return Astro.redirect('/login');
+}
+if (usuario.rol !== 'admin') {
+    return Astro.redirect('/dashboard');
+}
+
+const id = Astro.url.searchParams.get('id');
+const destino = id
+    ? `/productos/movimiento?id=${encodeURIComponent(id)}&tipo=entrada`
+    : '/productos';
+
+return Astro.redirect(destino);
+---

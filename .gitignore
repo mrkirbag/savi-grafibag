@@ -1,0 +1,36 @@
+# build output
+dist/
+release/
+
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# environment variables
+.env
+.env.production
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+# Local Netlify folder
+.netlify
+
+# SQLite local (licencia .exe / dev sin Turso)
+*.db
+*.db-shm
+*.db-wal
+
+# Guía interna de onboarding (no versionar)
+CLIENTE-NUEVO.md
