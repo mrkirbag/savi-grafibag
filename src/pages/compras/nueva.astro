@@ -16,7 +16,7 @@ if (usuario.rol !== "admin") {
         <p class="eyebrow">Gestión de inventario</p>
         <h1>Registrar nueva compra</h1>
         <p class="page-intro">
-            Agrega los productos de la factura y completa los datos del
+            Agrega los productos de la nota de entrega y completa los datos del
             proveedor.
         </p>
     </header>
@@ -30,7 +30,7 @@ if (usuario.rol !== "admin") {
             <div class="panel-heading">
                 <span class="step-badge">1</span>
                 <div>
-                    <p class="eyebrow">Factura</p>
+                    <p class="eyebrow">Nota de Entrega</p>
                     <h2>Datos de la compra</h2>
                 </div>
             </div>
@@ -38,9 +38,8 @@ if (usuario.rol !== "admin") {
                 <form id="formCompra" onsubmit="return false;">
                     <div class="form-field">
                         <label for="tipoDocumento">Tipo de Documento</label>
-                        <select id="tipoDocumento">
-                            <option value="factura">Factura Fiscal (Con IVA)</option>
-                            <option value="nota_entrega">Nota de Entrega (Sin IVA)</option>
+                        <select id="tipoDocumento" disabled>
+                            <option value="nota_entrega" selected>Nota de Entrega (Sin IVA)</option>
                         </select>
                     </div>
                     <div class="form-field">
@@ -71,14 +70,14 @@ if (usuario.rol !== "admin") {
                         />
                     </div>
                     <div class="form-field" id="grpNroFactura">
-                        <label for="nroFactura">N° Factura *</label>
+                        <label for="nroFactura">N° Nota / Referencia (opcional)</label>
                         <input
                             type="text"
                             id="nroFactura"
                             placeholder="00012345"
                         />
                     </div>
-                    <div class="form-field" id="grpNroControl">
+                    <div class="form-field" id="grpNroControl" style="display: none;">
                         <label for="nroControl">N° Control</label>
                         <input
                             type="text"
@@ -86,7 +85,7 @@ if (usuario.rol !== "admin") {
                             placeholder="00-0012345"
                         />
                     </div>
-                    <div class="form-field" id="grpRetencionIva">
+                    <div class="form-field" id="grpRetencionIva" style="display: none;">
                         <label for="retencionIva">Retención IVA (%)</label>
                         <select id="retencionIva">
                             <option value="0">0% (Sin retención)</option>
@@ -94,7 +93,7 @@ if (usuario.rol !== "admin") {
                             <option value="100">100% (Retención total)</option>
                         </select>
                     </div>
-                    <div class="form-field" id="grpCompRetencion">
+                    <div class="form-field" id="grpCompRetencion" style="display: none;">
                         <label for="comprobanteRetencion">Comprobante Retención</label>
                         <input
                             type="text"
@@ -103,7 +102,7 @@ if (usuario.rol !== "admin") {
                         />
                     </div>
                     <div class="form-field">
-                        <label for="montoTotal">Monto Total Factura (USD)</label>
+                        <label for="montoTotal">Monto Total (USD)</label>
                         <input
                             type="text"
                             id="montoTotal"
@@ -242,11 +241,17 @@ if (usuario.rol !== "admin") {
                                     value="0.00"
                                 />
                             </div>
+                            <div class="form-field" style="grid-column: 1 / -1;">
+                                <label for="prodCategoria">Categoría</label>
+                                <select id="prodCategoria">
+                                    <option value="">Sin categoría</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div
                             class="form-field checkbox-container"
-                            style="grid-column: 1 / -1; margin-top: 0.25rem;"
+                            style="display: none; grid-column: 1 / -1; margin-top: 0.25rem;"
                         >
                             <label
                                 style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;"
@@ -352,7 +357,7 @@ if (usuario.rol !== "admin") {
                 style="display:none; align-items:center; justify-content:flex-start; gap:0.5rem; margin-top:1.5rem; padding: 1rem 1.25rem; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 12px; color: rgb(239, 68, 68); font-weight: 500; font-size: 0.95rem;"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                <span><strong>¡Atención!</strong> El monto total facturado no coincide con la suma calculada.</span>
+                <span><strong>¡Atención!</strong> El monto total ingresado no coincide con la suma calculada.</span>
             </div>
         </section>
 
@@ -533,6 +538,7 @@ if (usuario.rol !== "admin") {
         venta?: number;
         precio_divisas?: number;
         precio_bcv?: number;
+        categoria_id?: string | null;
         seriales?: string[];
     }
 
@@ -651,6 +657,17 @@ if (usuario.rol !== "admin") {
             panelSeriales.style.display = "none";
         };
 
+        const prodCategoria = document.getElementById("prodCategoria") as HTMLSelectElement;
+        fetch("/api/categorias")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((cats) => {
+                if (Array.isArray(cats) && prodCategoria) {
+                    prodCategoria.innerHTML = `<option value="">Sin categoría</option>` +
+                        cats.map((c: any) => `<option value="${c.id}">${String(c.nombre || "").toUpperCase()}</option>`).join("");
+                }
+            })
+            .catch(() => {});
+
         btnNuevoProd.addEventListener("click", () => {
             modoNuevo = true;
             prodId.value = "";
@@ -661,6 +678,7 @@ if (usuario.rol !== "admin") {
             prodCosto.value = "0.00";
             prodPrecioDivisas.value = "0.00";
             prodVenta.value = "0.00";
+            if (prodCategoria) prodCategoria.value = "";
             groupVenta.style.display = "grid";
             panelProducto.style.display = "block";
             chkSeriales.checked = false;
@@ -744,6 +762,7 @@ if (usuario.rol !== "admin") {
                 venta: pBcv,
                 precio_bcv: pBcv,
                 precio_divisas: pDiv,
+                categoria_id: modoNuevo ? (prodCategoria?.value || null) : undefined,
                 seriales: serialesArr.length > 0 ? serialesArr : undefined,
             });
 
@@ -755,7 +774,7 @@ if (usuario.rol !== "admin") {
         const renderCarrito = async () => {
             const tasas = await obtenerTasas();
             const monedaBase = obtenerMonedaBase();
-            const esNotaEntrega = tipoDocumentoEl?.value === "nota_entrega";
+            const esNotaEntrega = true;
             const ivaPorc = esNotaEntrega ? 0 : (Number(tasas.iva_porcentaje) || 16);
             const retPorc = esNotaEntrega ? 0 : (Number(retencionIvaEl?.value) || 0);
 
@@ -951,13 +970,13 @@ if (usuario.rol !== "admin") {
 
             if (!validarTotales()) {
                 mostrarError(
-                    "El total de la factura no coincide con el cálculo fiscal.",
+                    "El total ingresado no coincide con el cálculo de la nota de entrega.",
                 );
                 return;
             }
 
             const data = {
-                tipo_documento: tipoDocumentoEl?.value || "factura",
+                tipo_documento: "nota_entrega",
                 fecha: (document.getElementById("fecha") as HTMLInputElement)
                     .value,
                 proveedor_id: proveedorSelect?.value || "",
@@ -973,10 +992,8 @@ if (usuario.rol !== "admin") {
                 nro_control: (
                     document.getElementById("nroControl") as HTMLInputElement
                 )?.value.trim() || "",
-                retencion_iva_porcentaje: Number(retencionIvaEl?.value) || 0,
-                comprobante_retencion: (
-                    document.getElementById("comprobanteRetencion") as HTMLInputElement
-                )?.value.trim() || "",
+                retencion_iva_porcentaje: 0,
+                comprobante_retencion: "",
                 tipo_pago: tipoPagoEl?.value || "contado",
                 abono_inicial: parseFloat((abonoInicialEl?.value || "0").replace(",", ".")) || 0,
                 tiene_flete: Boolean(chkFleteCompraEl?.checked),

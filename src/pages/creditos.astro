@@ -289,8 +289,8 @@ const fechaHoy = new Date().toLocaleDateString("en-CA", {
             statAbonado.textContent = `$${formatearDecimal(totalAbonado, 2, 4)}`;
 
             const partes = [];
-            if (tasas.bs > 0)
-                partes.push(`${formatearDecimal(totalPendiente * tasas.bs, 2, 4)} Bs`);
+            if (tasas.tasa_divisas > 0)
+                partes.push(`${formatearDecimal(totalPendiente * tasas.tasa_divisas, 2, 4)} Bs`);
             statPorCobrarSec.textContent = partes.join(" · ") || "USD";
         }
 
@@ -448,8 +448,8 @@ const fechaHoy = new Date().toLocaleDateString("en-CA", {
                 abonoEquiv.textContent = "";
                 return;
             }
-            if (mon === "BS" && tasas.bs > 0) {
-                abonoEquiv.textContent = `Equivale a $${formatearDecimal(val / tasas.bs, 2, 4)} USD (Tasa ${tasas.bs})`;
+            if (mon === "BS" && tasas.tasa_divisas > 0) {
+                abonoEquiv.textContent = `Equivale a $${formatearDecimal(val / tasas.tasa_divisas, 2, 4)} USD (Tasa ${tasas.tasa_divisas})`;
             } else {
                 abonoEquiv.textContent = "";
             }

@@ -1,0 +1,565 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { verificarToken } from "../utils/auth.js";
+
+const usuario = verificarToken(Astro.request);
+if (!usuario) {
+    return Astro.redirect("/login");
+}
+if (usuario.rol !== "admin") {
+    return Astro.redirect("/dashboard");
+}
+
+const fechaVE = new Intl.DateTimeFormat("es-VE", {
+    timeZone: "America/Caracas",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+}).format(new Date());
+const [dia, mes, ano] = fechaVE.split("/");
+const fechaHoy = `${ano}-${mes}-${dia}`;
+---
+
+<Layout>
+    <header class="page-header">
+        <p class="eyebrow">Control Diario</p>
+        <h1>Cierre por Categorías</h1>
+        <p class="page-intro">
+            Consulta por fecha la cantidad de productos vendidos, monto total vendido, costo de reposición y ganancia neta por cada categoría.
+        </p>
+    </header>
+
+    <div class="page-toolbar cierre-toolbar">
+        <div class="toolbar-actions" style="align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            <label for="fechaInicio" style="font-weight: 700; font-size: 0.92rem;">Desde:</label>
+            <input
+                type="date"
+                id="fechaInicio"
+                value={fechaHoy}
+                style="padding: 0.55rem 0.85rem; border-radius: 10px; border: 1px solid var(--border-color, #d1d5db); background: #fff; font-weight: 600;"
+            />
+            <label for="fechaFin" style="font-weight: 700; font-size: 0.92rem;">Hasta:</label>
+            <input
+                type="date"
+                id="fechaFin"
+                value={fechaHoy}
+                style="padding: 0.55rem 0.85rem; border-radius: 10px; border: 1px solid var(--border-color, #d1d5db); background: #fff; font-weight: 600;"
+            />
+            <button type="button" id="btnActualizarCierre" class="btn-outline-cierre">
+                Consultar
+            </button>
+            <button type="button" id="btnExportarCierre" class="btn-outline-cierre">
+                Exportar Excel
+            </button>
+            <button type="button" id="btnImprimirCierre" class="btn-outline-cierre">
+                Imprimir
+            </button>
+        </div>
+    </div>
+
+    <section class="cierre-resumen-grid" id="resumenGrid">
+        <article class="cierre-card">
+            <span class="cierre-card_label">Productos Vendidos</span>
+            <strong id="resUnidades" class="cierre-card_val">0</strong>
+            <small id="resCategoriasCount">0 categoría(s)</small>
+        </article>
+        <article class="cierre-card">
+            <span class="cierre-card_label">Monto Total Vendido</span>
+            <strong id="resVendidoUsd" class="cierre-card_val">$0.00 USD</strong>
+            <small id="resVendidoBs">0.00 Bs</small>
+        </article>
+        <article class="cierre-card">
+            <span class="cierre-card_label">Costo de Productos</span>
+            <strong id="resCostoUsd" class="cierre-card_val" style="color: #b45309;">$0.00 USD</strong>
+            <small id="resCostoBs">0.00 Bs</small>
+        </article>
+        <article class="cierre-card cierre-card--highlight">
+            <span class="cierre-card_label">Ganancia del Día</span>
+            <strong id="resGananciaUsd" class="cierre-card_val" style="color: #15803d;">$0.00 USD</strong>
+            <small id="resGananciaBs">0.00 Bs</small>
+        </article>
+    </section>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Categoría</th>
+                    <th>Cant. Vendida</th>
+                    <th>Total Vendido</th>
+                    <th>Costo Productos</th>
+                    <th>Ganancia</th>
+                    <th>Detalle</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyCierre"></tbody>
+        </table>
+    </div>
+
+    <div id="mensaje"></div>
+
+    <div id="overlay" class="overlay oculto">
+        <div id="modal" class="modal"></div>
+    </div>
+</Layout>
+
+<style>
+    .cierre-resumen-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.4rem;
+    }
+
+    .cierre-card {
+        background: #fff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 16px;
+        padding: 1.1rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    .cierre-card--highlight {
+        background: linear-gradient(135deg, rgba(22, 163, 74, 0.07), rgba(255, 255, 255, 0.95));
+        border-color: rgba(22, 163, 74, 0.25);
+    }
+
+    .cierre-card_label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted, #64748b);
+    }
+
+    .cierre-card_val {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--text-color, #0f172a);
+    }
+
+    .cierre-card small {
+        font-size: 0.84rem;
+        color: var(--text-muted, #64748b);
+        font-weight: 600;
+    }
+
+    .btn-outline-cierre {
+        padding: 0.55rem 1rem;
+        border-radius: 10px;
+        border: 1.5px solid #5a0000;
+        background: #ffffff;
+        color: #5a0000;
+        font-weight: 700;
+        font-size: 0.88rem;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-outline-cierre:hover {
+        background: #5a0000;
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+
+    :global(.btn-ver-productos) {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.48rem 0.9rem;
+        border-radius: 10px;
+        border: none;
+        background: linear-gradient(135deg, var(--accent-brand, #7c1d1d), #5a0000);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.82rem;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: 0 6px 14px rgba(90, 0, 0, 0.22);
+        transition: filter 0.15s ease, transform 0.15s ease;
+    }
+
+    :global(.btn-ver-productos:hover) {
+        filter: brightness(1.12);
+        transform: translateY(-1px);
+    }
+</style>
+
+<script>
+    import * as XLSX from "xlsx";
+    import empresa from "@/data/empresa.json";
+    import { mostrarError } from "@/utils/helpers/mensajes.js";
+    import { formatearDecimal } from "@/utils/helpers/tasas.js";
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const fechaInicioInput = document.getElementById("fechaInicio") as HTMLInputElement;
+        const fechaFinInput = document.getElementById("fechaFin") as HTMLInputElement;
+        const btnActualizar = document.getElementById("btnActualizarCierre") as HTMLButtonElement;
+        const btnExportar = document.getElementById("btnExportarCierre") as HTMLButtonElement;
+        const btnImprimir = document.getElementById("btnImprimirCierre") as HTMLButtonElement;
+        const tbody = document.getElementById("tbodyCierre") as HTMLTableSectionElement;
+
+        function textoPeriodo() {
+            const ini = fechaInicioInput.value;
+            const fin = fechaFinInput.value;
+            return ini === fin ? ini : `${ini} al ${fin}`;
+        }
+
+        const resUnidades = document.getElementById("resUnidades") as HTMLElement;
+        const resCategoriasCount = document.getElementById("resCategoriasCount") as HTMLElement;
+        const resVendidoUsd = document.getElementById("resVendidoUsd") as HTMLElement;
+        const resVendidoBs = document.getElementById("resVendidoBs") as HTMLElement;
+        const resCostoUsd = document.getElementById("resCostoUsd") as HTMLElement;
+        const resCostoBs = document.getElementById("resCostoBs") as HTMLElement;
+        const resGananciaUsd = document.getElementById("resGananciaUsd") as HTMLElement;
+        const resGananciaBs = document.getElementById("resGananciaBs") as HTMLElement;
+
+        let ultimoCierre: any = null;
+
+        function cerrarModal() {
+            const overlay = document.getElementById("overlay");
+            const modal = document.getElementById("modal");
+            if (overlay) overlay.classList.add("oculto");
+            if (modal) {
+                modal.innerHTML = "";
+                modal.removeAttribute("style");
+            }
+        }
+
+        function abrirDetalleCategoria(cat: any) {
+            const overlay = document.getElementById("overlay");
+            const modal = document.getElementById("modal");
+            if (!overlay || !modal) return;
+
+            modal.style.padding = "0";
+            modal.style.background = "transparent";
+            modal.style.boxShadow = "none";
+            modal.style.border = "none";
+            modal.style.width = "min(100%, 740px)";
+
+            const tasaDiv = Number(ultimoCierre?.tasa_divisas) || 0;
+            const productos = Array.isArray(cat.productos) ? cat.productos : [];
+            const filas = productos.length === 0
+                ? `<tr><td colspan="5" style="text-align:center; padding:1.25rem; color:#64748b;">No hay productos registrados en esta categoría.</td></tr>`
+                : productos.map((p: any) => `
+                <tr style="border-bottom: 1px solid #e2e8f0;">
+                    <td style="padding: 0.6rem 0.75rem;">
+                        <strong style="font-size:0.85rem; color:#0f172a;">${String(p.codigo || "").toUpperCase()}</strong><br />
+                        <span style="font-size: 0.84rem; color:#334155;">${String(p.nombre || "").toUpperCase()}</span>
+                    </td>
+                    <td style="padding: 0.6rem 0.75rem; text-align: center; font-weight: 700; white-space: nowrap;">${formatearDecimal(p.cantidad, 0, 4)}</td>
+                    <td style="padding: 0.6rem 0.75rem; text-align: right; white-space: nowrap;">
+                        <strong>$${formatearDecimal(p.total_vendido_usd, 2, 4)}</strong>
+                        ${tasaDiv > 0 ? `<br/><small style="color:#64748b;">${formatearDecimal(Number(p.total_vendido_usd) * tasaDiv, 2, 4)} Bs</small>` : ""}
+                    </td>
+                    <td style="padding: 0.6rem 0.75rem; text-align: right; color: #b45309; white-space: nowrap;">
+                        <strong>$${formatearDecimal(p.total_costo_usd, 2, 4)}</strong>
+                        ${tasaDiv > 0 ? `<br/><small style="color:#64748b;">${formatearDecimal(Number(p.total_costo_usd) * tasaDiv, 2, 4)} Bs</small>` : ""}
+                    </td>
+                    <td style="padding: 0.6rem 0.75rem; text-align: right; font-weight: 700; color: ${Number(p.ganancia_usd) >= 0 ? "#15803d" : "#dc2626"}; white-space: nowrap;">
+                        <strong>$${formatearDecimal(p.ganancia_usd, 2, 4)}</strong>
+                        ${tasaDiv > 0 ? `<br/><small style="color:#64748b; font-weight:500;">${formatearDecimal(Number(p.ganancia_usd) * tasaDiv, 2, 4)} Bs</small>` : ""}
+                    </td>
+                </tr>
+            `).join("");
+
+            modal.innerHTML = `
+                <div style="background:#fff; border-radius:16px; padding:clamp(1rem, 3vw, 1.5rem); box-shadow:0 20px 50px rgba(0,0,0,0.22); max-height:85vh; display:flex; flex-direction:column; overflow:hidden;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:0.85rem; flex-shrink:0;">
+                        <div>
+                            <p class="eyebrow" style="margin:0;">Cierre: ${textoPeriodo()}</p>
+                            <h2 style="margin:0.15rem 0 0; font-size:1.25rem; color:#0f172a;">${String(cat.categoria_nombre || "").toUpperCase()}</h2>
+                        </div>
+                        <button type="button" id="btnCerrarDetalleCat" aria-label="Cerrar" style="background:#f1f5f9; border:none; width:34px; height:34px; border-radius:10px; font-size:1.1rem; cursor:pointer; color:#475569; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:0.6rem; margin-bottom:0.9rem; flex-shrink:0;">
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.55rem 0.75rem;">
+                            <span style="display:block; font-size:0.7rem; font-weight:700; text-transform:uppercase; color:#64748b;">Unidades</span>
+                            <strong style="font-size:1.05rem; color:#0f172a;">${formatearDecimal(cat.cantidad_productos, 0, 4)}</strong>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.55rem 0.75rem;">
+                            <span style="display:block; font-size:0.7rem; font-weight:700; text-transform:uppercase; color:#64748b;">Vendido</span>
+                            <strong style="font-size:1.05rem; color:#0f172a;">$${formatearDecimal(cat.total_vendido_usd, 2, 4)}</strong>
+                            ${tasaDiv > 0 ? `<small style="display:block; font-size:0.74rem; color:#64748b;">${formatearDecimal(cat.total_vendido_bs, 2, 4)} Bs</small>` : ""}
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.55rem 0.75rem;">
+                            <span style="display:block; font-size:0.7rem; font-weight:700; text-transform:uppercase; color:#64748b;">Costo</span>
+                            <strong style="font-size:1.05rem; color:#b45309;">$${formatearDecimal(cat.total_costo_usd, 2, 4)}</strong>
+                            ${tasaDiv > 0 ? `<small style="display:block; font-size:0.74rem; color:#64748b;">${formatearDecimal(cat.total_costo_bs, 2, 4)} Bs</small>` : ""}
+                        </div>
+                        <div style="background:rgba(22,163,74,0.08); border:1px solid rgba(22,163,74,0.25); border-radius:10px; padding:0.55rem 0.75rem;">
+                            <span style="display:block; font-size:0.7rem; font-weight:700; text-transform:uppercase; color:#15803d;">Ganancia</span>
+                            <strong style="font-size:1.05rem; color:#15803d;">$${formatearDecimal(cat.ganancia_usd, 2, 4)}</strong>
+                            ${tasaDiv > 0 ? `<small style="display:block; font-size:0.74rem; color:#15803d;">${formatearDecimal(cat.ganancia_bs, 2, 4)} Bs</small>` : ""}
+                        </div>
+                    </div>
+
+                    <div style="overflow:auto; flex:1; min-height:0; border:1px solid #e2e8f0; border-radius:10px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+                            <thead style="position:sticky; top:0; z-index:1;">
+                                <tr style="background:#f1f5f9; text-align:left;">
+                                    <th style="padding:0.6rem 0.75rem;">Producto</th>
+                                    <th style="padding:0.6rem 0.75rem; text-align:center;">Cant.</th>
+                                    <th style="padding:0.6rem 0.75rem; text-align:right;">Vendido</th>
+                                    <th style="padding:0.6rem 0.75rem; text-align:right;">Costo</th>
+                                    <th style="padding:0.6rem 0.75rem; text-align:right;">Ganancia</th>
+                                </tr>
+                            </thead>
+                            <tbody>${filas}</tbody>
+                        </table>
+                    </div>
+
+                    <div style="display:flex; justify-content:flex-end; margin-top:0.85rem; flex-shrink:0;">
+                        <button type="button" id="btnCerrarDetalleCatPie" style="padding:0.5rem 1.15rem; border-radius:10px; border:1px solid #cbd5e1; background:#fff; color:#1e293b; font-weight:700; cursor:pointer;">Cerrar</button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById("btnCerrarDetalleCat")?.addEventListener("click", cerrarModal);
+            document.getElementById("btnCerrarDetalleCatPie")?.addEventListener("click", cerrarModal);
+            overlay.onclick = (ev) => {
+                if (ev.target === overlay) cerrarModal();
+            };
+            overlay.classList.remove("oculto");
+        }
+
+        async function cargarCierre() {
+            const fechaInicio = fechaInicioInput.value;
+            const fechaFin = fechaFinInput.value;
+            if (!fechaInicio || !fechaFin) return;
+            if (fechaInicio > fechaFin) {
+                mostrarError("La fecha inicial no puede ser mayor que la fecha final");
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/reportes/cierre-categorias?fechaInicio=${encodeURIComponent(fechaInicio)}&fechaFin=${encodeURIComponent(fechaFin)}`);
+                const data = await res.json();
+                if (!res.ok) {
+                    mostrarError(data.error || "No se pudo cargar el cierre por categorías");
+                    return;
+                }
+
+                ultimoCierre = data;
+                const r = data.resumen || {};
+                const tasaDiv = Number(data.tasa_divisas) || 0;
+
+                resUnidades.textContent = formatearDecimal(r.total_unidades || 0, 0, 4);
+                resCategoriasCount.textContent = `${r.total_categorias || 0} categoría(s) con ventas`;
+                resVendidoUsd.textContent = `$${formatearDecimal(r.total_vendido_usd || 0, 2, 4)} USD`;
+                resVendidoBs.textContent = tasaDiv > 0 ? `${formatearDecimal(r.total_vendido_bs || 0, 2, 4)} Bs` : "Sin tasa divisas";
+                resCostoUsd.textContent = `$${formatearDecimal(r.total_costo_usd || 0, 2, 4)} USD`;
+                resCostoBs.textContent = tasaDiv > 0 ? `${formatearDecimal(r.total_costo_bs || 0, 2, 4)} Bs` : "Sin tasa divisas";
+                resGananciaUsd.textContent = `$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)} USD`;
+                resGananciaBs.textContent = tasaDiv > 0 ? `${formatearDecimal(r.total_ganancia_bs || 0, 2, 4)} Bs` : "Sin tasa divisas";
+
+                const categorias = Array.isArray(data.categorias) ? data.categorias : [];
+                tbody.innerHTML = "";
+
+                if (categorias.length === 0) {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `<td colspan="6" style="text-align:center; padding:1.5rem; color:var(--text-muted);">No hay ventas registradas para el período ${textoPeriodo()}.</td>`;
+                    tbody.appendChild(tr);
+                    return;
+                }
+
+                categorias.forEach((cat: any) => {
+                    const tr = document.createElement("tr");
+                    const ganColor = Number(cat.ganancia_usd) >= 0 ? "#15803d" : "#dc2626";
+                    tr.innerHTML = `
+                        <td data-label="Categoría">
+                            <strong>${String(cat.categoria_nombre || "").toUpperCase()}</strong>
+                        </td>
+                        <td data-label="Cant. Vendida">
+                            <strong>${formatearDecimal(cat.cantidad_productos, 0, 4)}</strong>
+                        </td>
+                        <td data-label="Total Vendido">
+                            <strong>$${formatearDecimal(cat.total_vendido_usd, 2, 4)} USD</strong>
+                            ${tasaDiv > 0 ? `<br /><small style="color:var(--text-muted);">${formatearDecimal(cat.total_vendido_bs, 2, 4)} Bs</small>` : ""}
+                        </td>
+                        <td data-label="Costo Productos">
+                            <strong style="color:#b45309;">$${formatearDecimal(cat.total_costo_usd, 2, 4)} USD</strong>
+                            ${tasaDiv > 0 ? `<br /><small style="color:var(--text-muted);">${formatearDecimal(cat.total_costo_bs, 2, 4)} Bs</small>` : ""}
+                        </td>
+                        <td data-label="Ganancia">
+                            <strong style="color:${ganColor};">$${formatearDecimal(cat.ganancia_usd, 2, 4)} USD</strong>
+                            <br /><small style="color:var(--text-muted);">${tasaDiv > 0 ? `${formatearDecimal(cat.ganancia_bs, 2, 4)} Bs · ` : ""}Margen ${cat.margen_porcentaje}%</small>
+                        </td>
+                    `;
+
+                    const tdAcc = document.createElement("td");
+                    tdAcc.setAttribute("data-label", "Detalle");
+                    tdAcc.classList.add("acciones");
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn-ver-productos";
+                    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg> Ver productos`;
+                    btn.addEventListener("click", () => abrirDetalleCategoria(cat));
+                    tdAcc.appendChild(btn);
+                    tr.appendChild(tdAcc);
+
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+                mostrarError("Error de conexión al cargar el cierre por categorías");
+            }
+        }
+
+        btnExportar?.addEventListener("click", () => {
+            if (!ultimoCierre || !Array.isArray(ultimoCierre.categorias) || ultimoCierre.categorias.length === 0) {
+                mostrarError("No hay datos para exportar en la fecha seleccionada");
+                return;
+            }
+            const rows = ultimoCierre.categorias.map((c: any) => ({
+                Categoria: c.categoria_nombre,
+                Cantidad_Vendida: c.cantidad_productos,
+                Total_Vendido_USD: c.total_vendido_usd,
+                Total_Vendido_Bs: c.total_vendido_bs,
+                Costo_Productos_USD: c.total_costo_usd,
+                Costo_Productos_Bs: c.total_costo_bs,
+                Ganancia_USD: c.ganancia_usd,
+                Ganancia_Bs: c.ganancia_bs,
+                Margen_Porcentaje: c.margen_porcentaje,
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Cierre_Categorias");
+            const nombreArchivo = fechaInicioInput.value === fechaFinInput.value
+                ? `cierre-categorias-${fechaInicioInput.value}.xlsx`
+                : `cierre-categorias-${fechaInicioInput.value}_al_${fechaFinInput.value}.xlsx`;
+            XLSX.writeFile(wb, nombreArchivo);
+        });
+
+        btnImprimir?.addEventListener("click", () => {
+            if (!ultimoCierre || !Array.isArray(ultimoCierre.categorias) || ultimoCierre.categorias.length === 0) {
+                mostrarError("No hay datos para imprimir en la fecha seleccionada");
+                return;
+            }
+
+            const r = ultimoCierre.resumen || {};
+            const tasaDiv = Number(ultimoCierre.tasa_divisas) || 0;
+            const filas = ultimoCierre.categorias.map((c: any) => `
+                <tr>
+                    <td><strong>${String(c.categoria_nombre || "").toUpperCase()}</strong></td>
+                    <td style="text-align:center;">${formatearDecimal(c.cantidad_productos, 0, 4)}</td>
+                    <td style="text-align:right;">$${formatearDecimal(c.total_vendido_usd, 2, 4)}${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.total_vendido_bs, 2, 4)} Bs</small>` : ""}</td>
+                    <td style="text-align:right;">$${formatearDecimal(c.total_costo_usd, 2, 4)}${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.total_costo_bs, 2, 4)} Bs</small>` : ""}</td>
+                    <td style="text-align:right;"><strong>$${formatearDecimal(c.ganancia_usd, 2, 4)}</strong> (${c.margen_porcentaje}%)${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.ganancia_bs, 2, 4)} Bs</small>` : ""}</td>
+                </tr>
+            `).join("");
+
+            const win = window.open("", "_blank", "width=900,height=700");
+            if (!win) {
+                mostrarError("Permite las ventanas emergentes para imprimir");
+                return;
+            }
+
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8" />
+                    <title>Cierre por Categorías - ${textoPeriodo()}</title>
+                    <style>
+                        @page { size: letter portrait; margin: 12mm; }
+                        body { font-family: Arial, sans-serif; margin: 0; color: #111; font-size: 11px; }
+                        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #5a0000; padding-bottom: 8px; margin-bottom: 14px; }
+                        .header h1 { margin: 0; font-size: 16px; color: #5a0000; }
+                        .header p { margin: 2px 0; font-size: 10.5px; color: #444; }
+                        .resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+                        .card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; }
+                        .card span { display: block; font-size: 9.5px; text-transform: uppercase; color: #555; font-weight: 700; }
+                        .card strong { display: block; font-size: 13px; margin-top: 2px; }
+                        .card small { font-size: 9.5px; color: #555; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 7px; font-size: 10.5px; }
+                        th { background: #f1f5f9; text-align: left; }
+                        tfoot td { background: #f8fafc; font-weight: 700; }
+                        @media print {
+                            html, body { width: 100%; }
+                            tr { page-break-inside: avoid; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <div>
+                            <h1>${empresa.nombre}</h1>
+                            <p>RIF: ${empresa.rif} · Tel: ${empresa.telefono}</p>
+                            <p>${empresa.direccion}</p>
+                        </div>
+                        <div style="text-align:right;">
+                            <h1>CIERRE POR CATEGORÍAS</h1>
+                            <p><strong>${fechaInicioInput.value === fechaFinInput.value ? "Fecha:" : "Período:"}</strong> ${textoPeriodo()}</p>
+                            ${tasaDiv > 0 ? `<p><strong>Tasa Divisas:</strong> ${formatearDecimal(tasaDiv, 2, 4)} Bs</p>` : ""}
+                        </div>
+                    </div>
+
+                    <div class="resumen">
+                        <div class="card">
+                            <span>Productos Vendidos</span>
+                            <strong>${formatearDecimal(r.total_unidades || 0, 0, 4)}</strong>
+                            <small>${r.total_categorias || 0} categoría(s)</small>
+                        </div>
+                        <div class="card">
+                            <span>Total Vendido</span>
+                            <strong>$${formatearDecimal(r.total_vendido_usd || 0, 2, 4)} USD</strong>
+                            <small>${tasaDiv > 0 ? `${formatearDecimal(r.total_vendido_bs || 0, 2, 4)} Bs` : ""}</small>
+                        </div>
+                        <div class="card">
+                            <span>Costo Productos</span>
+                            <strong>$${formatearDecimal(r.total_costo_usd || 0, 2, 4)} USD</strong>
+                            <small>${tasaDiv > 0 ? `${formatearDecimal(r.total_costo_bs || 0, 2, 4)} Bs` : ""}</small>
+                        </div>
+                        <div class="card">
+                            <span>Ganancia del Día</span>
+                            <strong>$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)} USD</strong>
+                            <small>${tasaDiv > 0 ? `${formatearDecimal(r.total_ganancia_bs || 0, 2, 4)} Bs` : ""}</small>
+                        </div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Categoría</th>
+                                <th style="text-align:center;">Cant. Vendida</th>
+                                <th style="text-align:right;">Total Vendido</th>
+                                <th style="text-align:right;">Costo Productos</th>
+                                <th style="text-align:right;">Ganancia</th>
+                            </tr>
+                        </thead>
+                        <tbody>${filas}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td>TOTAL GENERAL</td>
+                                <td style="text-align:center;">${formatearDecimal(r.total_unidades || 0, 0, 4)}</td>
+                                <td style="text-align:right;">$${formatearDecimal(r.total_vendido_usd || 0, 2, 4)}</td>
+                                <td style="text-align:right;">$${formatearDecimal(r.total_costo_usd || 0, 2, 4)}</td>
+                                <td style="text-align:right;">$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </body>
+                </html>
+            `);
+            win.document.close();
+            win.focus();
+            setTimeout(() => win.print(), 250);
+        });
+
+        fechaInicioInput?.addEventListener("change", () => {
+            if (fechaFinInput.value && fechaInicioInput.value > fechaFinInput.value) {
+                fechaFinInput.value = fechaInicioInput.value;
+            }
+            cargarCierre();
+        });
+        fechaFinInput?.addEventListener("change", cargarCierre);
+        btnActualizar?.addEventListener("click", cargarCierre);
+        cargarCierre();
+    });
+</script>

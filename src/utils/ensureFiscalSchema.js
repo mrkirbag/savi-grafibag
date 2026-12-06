@@ -19,10 +19,20 @@ export async function runFiscalMigration(client = db) {
     await addColumnSafe(client, 'tasa', 'iva_porcentaje', 'REAL NOT NULL DEFAULT 16');
     await addColumnSafe(client, 'tasa', 'retencion_iva_porcentaje', 'REAL NOT NULL DEFAULT 75');
 
-    // 2. Productos (precio_divisas, precio_bcv, exento_iva)
+    // 2. Productos (precio_divisas, precio_bcv, exento_iva, categoria_id)
     await addColumnSafe(client, 'productos', 'precio_divisas', 'REAL NOT NULL DEFAULT 0');
     await addColumnSafe(client, 'productos', 'precio_bcv', 'REAL NOT NULL DEFAULT 0');
     await addColumnSafe(client, 'productos', 'exento_iva', 'INTEGER NOT NULL DEFAULT 0');
+    await client.execute(`
+        CREATE TABLE IF NOT EXISTS categorias (
+            id             TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+            nombre         TEXT NOT NULL UNIQUE,
+            descripcion    TEXT NOT NULL DEFAULT '',
+            estatus        TEXT NOT NULL DEFAULT 'activo' CHECK (estatus IN ('activo', 'inactivo')),
+            fecha_creacion TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    `);
+    await addColumnSafe(client, 'productos', 'categoria_id', 'TEXT DEFAULT NULL');
 
     try {
         await client.execute(`

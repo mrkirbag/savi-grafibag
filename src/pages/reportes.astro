@@ -47,7 +47,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
             <button type="button" id="metodosPago" data-label="Métodos de pago">Métodos de pago</button>
             <button type="button" id="ventas" data-label="Ventas totales (Facturas y Notas)">Ventas Totales</button>
             <button type="button" id="reportesZ" data-label="Cierres de Caja (Reportes Z)">Reportes Z</button>
-            <button type="button" id="libroCompras" data-label="Libro de Compras (IVA Crédito Fiscal)">Libro de Compras</button>
+            <button type="button" id="libroCompras" data-label="Libro de Compras">Libro de Compras</button>
             <button type="button" id="devoluciones" data-label="Devoluciones y Notas de Crédito">Devoluciones</button>
             <button type="button" id="creditos" data-label="Ventas a crédito">Créditos</button>
             <button type="button" id="fletes" data-label="Constancia y control de fletes">Fletes</button>
@@ -790,7 +790,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                         <p>${formatearDecimal(Number(ventas.resumen.total_facturado_bs || 0), 2, 4)} Bs</p>
                         <small>${ventas.resumen.facturas_bs_count || 0} factura(s) · Equiv. $${formatearDecimal(Number(ventas.resumen.total_facturado_bcv_usd || 0), 2, 4)} USD BCV</small>
                     </div>
-                    <div class="card">
+                    <div class="card" style="display: none;">
                         <h3>IVA Facturado (SENIAT)</h3>
                         <p>${formatearDecimal(Number(ventas.resumen.iva_bs || 0), 2, 4)} Bs</p>
                         <small>Base: ${formatearDecimal(Number(ventas.resumen.base_imponible_bs || 0), 2, 4)} Bs · Exento: ${formatearDecimal(Number(ventas.resumen.exento_bs || 0), 2, 4)} Bs</small>
@@ -1249,7 +1249,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     <p>${formatearDecimal(totalFacturadoBs, 2, 4)} Bs</p>
                     <small>$${formatearDecimal(totalFacturadoUsd, 2, 4)} USD</small>
                 </div>
-                <div class="card">
+                <div class="card" style="display: none;">
                     <h3>IVA Recaudado</h3>
                     <p>${formatearDecimal(totalIvaBs, 2, 4)} Bs</p>
                     <small>$${formatearDecimal(totalIvaUsd, 2, 4)} USD</small>
@@ -1268,7 +1268,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                             <th>Responsable</th>
                             <th>Facturas</th>
                             <th>Base + Exento</th>
-                            <th>IVA</th>
+                            <th style="display: none;">IVA</th>
                             <th>Total Fiscal</th>
                         </tr>
                     </thead>
@@ -1297,7 +1297,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                                         <br />
                                         <small>$${formatearDecimal(Number(c.base_imponible_usd || 0) + Number(c.exento_usd || 0), 2, 4)} USD</small>
                                     </td>
-                                    <td data-label="IVA">
+                                    <td data-label="IVA" style="display: none;">
                                         ${formatearDecimal(Number(c.iva_bs || 0), 2, 4)} Bs
                                         <br />
                                         <small>$${formatearDecimal(Number(c.iva_usd || 0), 2, 4)} USD</small>
@@ -1387,12 +1387,12 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     <p>${formatearDecimal(totalComprasBs, 2, 4)} Bs</p>
                     <small>${facturasCount} factura(s) · Ref. $${formatearDecimal(totalComprasUsd, 2, 4)} USD</small>
                 </div>
-                <div class="card">
+                <div class="card" style="display: none;">
                     <h3>IVA Crédito Fiscal</h3>
                     <p>${formatearDecimal(ivaCreditoBs, 2, 4)} Bs</p>
                     <small>Base: ${formatearDecimal(baseTotalBs, 2, 4)} Bs · Exento: ${formatearDecimal(exentoTotalBs, 2, 4)} Bs</small>
                 </div>
-                <div class="card">
+                <div class="card" style="display: none;">
                     <h3>Retenciones de IVA</h3>
                     <p>${formatearDecimal(retencionTotalBs, 2, 4)} Bs</p>
                     <small>Practicadas a proveedores</small>
@@ -1409,8 +1409,8 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                             <th>Fecha / Doc</th>
                             <th>Proveedor / RIF</th>
                             <th>Base + Exento</th>
-                            <th>IVA Crédito</th>
-                            <th>Retención</th>
+                            <th style="display: none;">IVA Crédito</th>
+                            <th style="display: none;">Retención</th>
                             <th>Total</th>
                         </tr>
                     </thead>
@@ -1443,10 +1443,10 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                                     <td data-label="Base + Exento">
                                         ${esNota ? 'N/A (No fiscal)' : `${formatearDecimal((base + exento) * tBcv, 2, 4)} Bs<br/><small>$${formatearDecimal(base + exento, 2, 4)} USD</small>`}
                                     </td>
-                                    <td data-label="IVA Crédito">
+                                    <td data-label="IVA Crédito" style="display: none;">
                                         ${esNota ? '0.00' : `${formatearDecimal(iva * tBcv, 2, 4)} Bs<br/><small>$${formatearDecimal(iva, 2, 4)} (${c.iva_porcentaje ?? 16}%)</small>`}
                                     </td>
-                                    <td data-label="Retención">
+                                    <td data-label="Retención" style="display: none;">
                                         ${ret > 0 ? `-${formatearDecimal(ret * tBcv, 2, 4)} Bs<br/><small>${c.comprobante_retencion || ''}</small>` : '0.00'}
                                     </td>
                                     <td data-label="Total">

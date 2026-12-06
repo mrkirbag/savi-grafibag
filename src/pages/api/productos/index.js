@@ -33,6 +33,7 @@ export async function GET({ request }) {
         const url = new URL(request.url);
         const page = parseInt(url.searchParams.get('page')) || 1;
         const search = url.searchParams.get('search') || '';
+        const categoriaId = url.searchParams.get('categoria_id') || '';
         const limitParam = (url.searchParams.get('limit') || '').toLowerCase();
         const sinLimite = limitParam === 'all' || limitParam === '0';
 
@@ -40,30 +41,38 @@ export async function GET({ request }) {
             ? null
             : Math.max(1, parseInt(limitParam) || (search ? LIMITE_BUSQUEDA : LIMITE_LISTA));
         const offset = limit ? (page - 1) * limit : 0;
-        const columnasLista = 'id, codigo, nombre, descripcion, stock, costo, venta, precio_divisas, precio_bcv, exento_iva, unidad_medida';
+        const columnasLista = `
+            p.id, p.codigo, p.nombre, p.descripcion, p.stock, p.costo, p.venta,
+            p.precio_divisas, p.precio_bcv, p.exento_iva, p.unidad_medida,
+            p.categoria_id, c.nombre AS categoria_nombre
+        `;
 
-        const query = search
-            ? {
-                  sql: `
-                      SELECT ${columnasLista} FROM productos 
-                      WHERE (nombre LIKE ? OR codigo LIKE ?)
-                      AND estatus = 'activo' 
-                      ORDER BY nombre ASC
-                      ${limit ? 'LIMIT ? OFFSET ?' : ''}
-                  `,
-                  args: limit ? [`%${search}%`, `%${search}%`, limit, offset] : [`%${search}%`, `%${search}%`],
-              }
-            : {
-                  sql: `
-                      SELECT ${columnasLista} FROM productos 
-                      WHERE estatus = 'activo'
-                      ORDER BY nombre ASC
-                      ${limit ? 'LIMIT ? OFFSET ?' : ''}
-                  `,
-                  args: limit ? [limit, offset] : [],
-              };
+        const condiciones = ["p.estatus = 'activo'"];
+        const args = [];
+        if (search) {
+            condiciones.push('(p.nombre LIKE ? OR p.codigo LIKE ?)');
+            args.push(`%${search}%`, `%${search}%`);
+        }
+        if (categoriaId === 'sin_categoria') {
+            condiciones.push('p.categoria_id IS NULL');
+        } else if (categoriaId) {
+            condiciones.push('p.categoria_id = ?');
+            args.push(categoriaId);
+        }
 
-        const result = await db.execute(query);
+        const sql = `
+            SELECT ${columnasLista}
+            FROM productos p
+            LEFT JOIN categorias c ON p.categoria_id = c.id
+            WHERE ${condiciones.join(' AND ')}
+            ORDER BY p.nombre ASC
+            ${limit ? 'LIMIT ? OFFSET ?' : ''}
+        `;
+        if (limit) {
+            args.push(limit, offset);
+        }
+
+        const result = await db.execute({ sql, args });
 
         if (!result || !result.rows || result.rows.length === 0) {
             return new Response(JSON.stringify({ message: 'No hay productos registrados' }), {
@@ -107,8 +116,17 @@ export async function POST({ request }) {
             precio_bcv,
             exento_iva = 0,
             unidad_medida = 'UNIDAD',
+            categoria_id = null,
             seriales,
         } = body;
+
+        const categoriaIdFinal = categoria_id ? String(categoria_id).trim() : null;
+        if (categoriaIdFinal) {
+            const catRes = await db.execute("SELECT id FROM categorias WHERE id = ? AND estatus = 'activo'", [categoriaIdFinal]);
+            if (!catRes.rows?.length) {
+                return new Response('La categoría seleccionada no existe', { status: 400 });
+            }
+        }
 
         const stockStr = String(stock ?? '').trim().replace(',', '.');
         const costoStr = String(costo ?? '').trim().replace(',', '.');
@@ -152,8 +170,8 @@ export async function POST({ request }) {
             const result = await executeInTx(
                 tx,
                 `INSERT INTO productos
-                    (codigo, nombre, descripcion, stock, costo, venta, precio_divisas, precio_bcv, exento_iva, unidad_medida)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                    (codigo, nombre, descripcion, stock, costo, venta, precio_divisas, precio_bcv, exento_iva, unidad_medida, categoria_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
                 [
                     codigo,
                     nombre,
@@ -165,6 +183,7 @@ export async function POST({ request }) {
                     precioBcvFinal,
                     exentoFinal,
                     unidad_medida,
+                    categoriaIdFinal,
                 ]
             );
 
@@ -296,8 +315,17 @@ export async function PUT({ request }) {
             precio_bcv,
             exento_iva = 0,
             unidad_medida,
+            categoria_id = null,
             seriales,
         } = body;
+
+        const categoriaIdFinal = categoria_id ? String(categoria_id).trim() : null;
+        if (categoriaIdFinal) {
+            const catRes = await db.execute("SELECT id FROM categorias WHERE id = ? AND estatus = 'activo'", [categoriaIdFinal]);
+            if (!catRes.rows?.length) {
+                return new Response('La categoría seleccionada no existe', { status: 400 });
+            }
+        }
 
         const esDecimalPositivo = /^\d+(\.\d+)?$/;
         const stockStr = String(stock ?? '').trim().replace(',', '.');
@@ -344,7 +372,7 @@ export async function PUT({ request }) {
                 tx,
                 `UPDATE productos
                  SET codigo = ?, nombre = ?, descripcion = ?, stock = ?, costo = ?, venta = ?,
-                     precio_divisas = ?, precio_bcv = ?, exento_iva = ?, unidad_medida = ?
+                     precio_divisas = ?, precio_bcv = ?, exento_iva = ?, unidad_medida = ?, categoria_id = ?
                  WHERE id = ?`,
                 [
                     codigo,
@@ -357,6 +385,7 @@ export async function PUT({ request }) {
                     precioBcvFinal,
                     exentoFinal,
                     unidad_medida,
+                    categoriaIdFinal,
                     id,
                 ]
             );

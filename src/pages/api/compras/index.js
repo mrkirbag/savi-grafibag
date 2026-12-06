@@ -251,9 +251,10 @@ export async function POST({ request }) {
                         const precioDivisas = Number(p.precio_divisas ?? p.venta) || 0;
                         const precioBcv = Number(p.precio_bcv ?? p.venta ?? precioDivisas) || 0;
                         const exentoNew = p.exento_iva === 1 || p.exento_iva === true || p.exento_iva === '1' ? 1 : 0;
+                        const categoriaIdNew = p.categoria_id ? String(p.categoria_id).trim() : null;
                         const resNewProd = await executeInTx(tx, 
-                            `INSERT INTO productos (codigo, nombre, costo, venta, precio_divisas, precio_bcv, exento_iva, stock, unidad_medida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-                            [p.codigo, p.nombre, p.costo, precioBcv, precioDivisas, precioBcv, exentoNew, p.cantidad, p.unidad_medida || 'UNIDAD']
+                            `INSERT INTO productos (codigo, nombre, costo, venta, precio_divisas, precio_bcv, exento_iva, stock, unidad_medida, categoria_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                            [p.codigo, p.nombre, p.costo, precioBcv, precioDivisas, precioBcv, exentoNew, p.cantidad, p.unidad_medida || 'UNIDAD', categoriaIdNew]
                         );
                         productoId = resNewProd.rows[0].id;
                     }

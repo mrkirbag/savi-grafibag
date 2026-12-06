@@ -24,7 +24,7 @@ const menuStructure = [
         adminOnly: false,
         links: [
             { href: '/dashboard', label: 'Inicio', Icon: Inicio, adminOnly: false },
-            { href: '/tasa', label: 'Tasas y Retenciones', Icon: Tasa, adminOnly: false },
+            { href: '/tasa', label: 'Tasas de Cambio', Icon: Tasa, adminOnly: false },
         ]
     },
     {
@@ -46,6 +46,7 @@ const menuStructure = [
         title: 'Detalle',
         adminOnly: true,
         links: [
+            { href: '/cierre-categorias', label: 'Cierre por Categorías', Icon: Reportes, adminOnly: true },
             { href: '/reportes', label: 'Reportes y Estadísticas', Icon: Reportes, adminOnly: true },
         ]
     },

@@ -46,7 +46,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 <span>Base Imponible (Bs)</span>
                 <strong id="cajaBaseBs">0.00 Bs</strong>
             </div>
-            <div class="caja-metric">
+            <div class="caja-metric" style="display: none;">
                 <span>IVA Fiscal (Bs)</span>
                 <strong id="cajaIvaBs">0.00 Bs</strong>
             </div>
@@ -76,7 +76,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
     <div class="page-toolbar ventas-toolbar">
         <div class="toolbar-actions">
             <div class="btn-add_container">
-                <a class="btn-add" href="/ventas/agregarVentas" id="btnNuevaVenta">Agregar venta / Facturar</a>
+                <a class="btn-add" href="/ventas/agregarVentas" id="btnNuevaVenta">Agregar venta (Nota de Entrega)</a>
             </div>
 
             <div class="btn-add_container imprimir-container" id="imprimirContainer" style="display: none;">
@@ -737,12 +737,12 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                             <td style="text-align:right; padding:6px 8px;">${formatearDecimal(Number(metricas.base_imponible_bs), 2, 4)} Bs</td>
                             <td style="text-align:right; padding:6px 8px;">$${formatearDecimal(Number(metricas.base_imponible_usd), 2, 4)}</td>
                         </tr>
-                        <tr style="border-bottom:1px solid #e2e8f0;">
+                        <tr style="display:none; border-bottom:1px solid #e2e8f0;">
                             <td style="padding:6px 8px;">Débito Fiscal IVA</td>
                             <td style="text-align:right; padding:6px 8px;">${formatearDecimal(Number(metricas.iva_bs), 2, 4)} Bs</td>
                             <td style="text-align:right; padding:6px 8px;">$${formatearDecimal(Number(metricas.iva_usd), 2, 4)}</td>
                         </tr>
-                        <tr style="border-bottom:1px solid #e2e8f0; color:#b45309;">
+                        <tr style="display:none; border-bottom:1px solid #e2e8f0; color:#b45309;">
                             <td style="padding:6px 8px;">(-) Retenciones de IVA Practicadas</td>
                             <td style="text-align:right; padding:6px 8px;">-${formatearDecimal(Number(metricas.retencion_iva_bs), 2, 4)} Bs</td>
                             <td style="text-align:right; padding:6px 8px;">-$${formatearDecimal(Number(metricas.retencion_iva_usd), 2, 4)}</td>
@@ -1056,8 +1056,8 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     : `${badgeTipoDoc}${badgeEstadoNota ? `<br/>${badgeEstadoNota}` : ''}<br/><strong>#${String(venta.nro_factura || 1).padStart(6, '0')}</strong><br/><span class="monto-cop">${fechaFormateada}</span>`;
 
                 const colImpuestoHtml = esNotaEntrega
-                    ? `<span class="monto-usd" style="color:#047857;">En Divisas (Sin IVA)</span><br/><span class="monto-cop">Nota de Entrega</span>`
-                    : `<span class="monto-usd">Base: ${formatearDecimal(baseBs, 2, 4)} Bs</span><br/><span class="monto-cop">IVA: ${formatearDecimal(ivaBs, 2, 4)} Bs ($${formatearDecimal(ivaUsd, 2, 4)})</span>`;
+                    ? `<span class="monto-usd" style="color:#047857;">En Divisas</span><br/><span class="monto-cop">Nota de Entrega</span>`
+                    : `<span class="monto-usd">Base: ${formatearDecimal(baseBs, 2, 4)} Bs</span>`;
 
                 const colBsHtml = esNotaEntrega
                     ? `<span class="monto-cop">N/A (Facturado en Divisas)</span>`
@@ -1092,47 +1092,6 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 tdAcciones.classList.add('acciones');
 
                 const estadoNorm = venta.estado.toLowerCase();
-                if (esNotaEntrega && !venta.facturada_en_venta_id && estadoNorm !== 'anulado' && estadoNorm !== 'devuelto') {
-                    const btnFacturar = document.createElement('button');
-                    btnFacturar.type = 'button';
-                    btnFacturar.classList.add('btn-editar');
-                    btnFacturar.style.background = '#5a0000';
-                    btnFacturar.style.color = '#fff';
-                    btnFacturar.textContent = 'FACTURAR';
-
-                    btnFacturar.onclick = async () => {
-                        const confirmado = await confirmarAccion(
-                            `¿Deseas emitir una Factura Fiscal (en Bs a tasa BCV + IVA) a partir de la Nota de Entrega NE-${String(venta.nro_nota_entrega || 1).padStart(6, '0')}? No volverá a descontar inventario ni duplicará el cobro en caja.`,
-                            {
-                                titulo: 'Convertir Nota de Entrega a Factura Fiscal',
-                                textoAceptar: 'Sí, Emitir Factura',
-                            }
-                        );
-                        if (!confirmado) return;
-
-                        btnFacturar.disabled = true;
-                        try {
-                            const resp = await fetch('/api/ventas/facturar-nota', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ notaEntregaId: venta.id }),
-                            });
-                            const data = await resp.json();
-                            if (!resp.ok) {
-                                mostrarError(data.error || 'No se pudo facturar la nota de entrega');
-                                btnFacturar.disabled = false;
-                                return;
-                            }
-                            mostrarMensaje(data.message || 'Factura generada exitosamente');
-                            cargarEstadoCaja();
-                            inputBusqueda.dispatchEvent(new Event('input'));
-                        } catch {
-                            mostrarError('Error de conexión al facturar la nota de entrega');
-                            btnFacturar.disabled = false;
-                        }
-                    };
-                    tdAcciones.appendChild(btnFacturar);
-                }
 
                 if (esAdmin && estadoNorm !== 'anulado' && estadoNorm !== 'devuelto') {
                     const btnDevolver = document.createElement('button');

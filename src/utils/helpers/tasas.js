@@ -69,27 +69,27 @@ function tasasValidas(tasas) {
 function aUsd(monto, moneda, tasas) {
     const n = Number(monto);
     const origen = String(moneda || '').toUpperCase();
-    const { bs } = tasasValidas(tasas);
+    const { divisas } = tasasValidas(tasas);
 
     if (!Number.isFinite(n) || n <= 0) return 0;
     if (origen === MONEDAS.USD) return n;
-    if (origen === MONEDAS.BS) return bs > 0 ? n / bs : 0;
+    if (origen === MONEDAS.BS) return divisas > 0 ? n / divisas : 0;
     return 0;
 }
 
-/** Convierte un monto pagado en USD o Bs a la moneda base del comercio (USD). */
+/** Convierte un monto pagado en USD o Bs a la moneda base del comercio (USD) usando tasa_divisas. */
 export function convertirAMonedaBase(monto, monedaOrigen, monedaBase, tasas) {
     const n = Number(monto);
     const origen = String(monedaOrigen || '').toUpperCase();
     const base = String(monedaBase || obtenerMonedaBase()).toUpperCase();
-    const { bs } = tasasValidas(tasas);
+    const { divisas } = tasasValidas(tasas);
 
     if (!Number.isFinite(n) || n <= 0) return 0;
     if (origen === base) return n;
 
-    const usd = aUsd(n, origen, { bs });
+    const usd = aUsd(n, origen, { tasa_divisas: divisas });
     if (base === MONEDAS.USD) return usd;
-    return bs > 0 ? usd * bs : 0;
+    return divisas > 0 ? usd * divisas : 0;
 }
 
 export function toleranciaPago(monedaBase) {
@@ -149,11 +149,11 @@ export function convertirPrecioBcv(precioBcv, tasas, { exento = false } = {}) {
 }
 
 /**
- * Convierte un precio en la moneda base (USD) a USD y Bs (usando tasa_bcv).
+ * Convierte un precio en la moneda base (USD) a USD y Bs (usando tasa_divisas).
  */
 export function convertirPrecio(precio, monedaBase, tasas) {
     const n = Number(precio);
-    const { bs: tasaBs } = tasasValidas(tasas);
+    const { divisas: tasaDivisas } = tasasValidas(tasas);
 
     if (!Number.isFinite(n) || n <= 0) {
         return { usd: 0, bs: 0 };
@@ -162,7 +162,7 @@ export function convertirPrecio(precio, monedaBase, tasas) {
     const usd = redondearUSD(n);
     return {
         usd,
-        bs: tasaBs > 0 ? redondearBS(usd * tasaBs) : 0,
+        bs: tasaDivisas > 0 ? redondearBS(usd * tasaDivisas) : 0,
     };
 }
 
@@ -174,10 +174,10 @@ export function formatearMoneda(valor, moneda) {
 }
 
 function monedasVisibles(montos, tasas) {
-    const { bs } = tasasValidas(tasas);
+    const { divisas } = tasasValidas(tasas);
     return [
         montos.usd > 0 ? MONEDAS.USD : null,
-        bs > 0 && montos.bs > 0 ? MONEDAS.BS : null,
+        divisas > 0 && montos.bs > 0 ? MONEDAS.BS : null,
     ].filter(Boolean);
 }
 

@@ -57,6 +57,12 @@ if (usuario.rol !== "admin") {
                 </select>
             </div>
             <div>
+                <label for="categoria_id">Categoría</label>
+                <select name="categoria_id" id="categoria_id">
+                    <option value="">Sin categoría</option>
+                </select>
+            </div>
+            <div>
                 <label for="stock">Stock actual</label>
                 <input type="text" name="stock" id="stock" readonly />
                 <p class="campo-ayuda">
@@ -250,8 +256,26 @@ if (usuario.rol !== "admin") {
 
     async function rellenarCampos() {
         tasasActuales = await obtenerTasas();
+        const categoriaSelect = document.getElementById("categoria_id") as HTMLSelectElement;
+        try {
+            const catRes = await fetch("/api/categorias");
+            if (catRes.ok && categoriaSelect) {
+                const cats = await catRes.json();
+                if (Array.isArray(cats)) {
+                    categoriaSelect.innerHTML = `<option value="">Sin categoría</option>` +
+                        cats.map((c: any) => `<option value="${c.id}">${String(c.nombre || "").toUpperCase()}</option>`).join("");
+                }
+            }
+        } catch (err) {
+            console.error("Error cargando categorías:", err);
+        }
+
         const response = await fetch(`/api/productos/${id}`);
         const producto = await response.json();
+
+        if (categoriaSelect) {
+            categoriaSelect.value = producto.categoria_id || "";
+        }
 
         codigo.value = producto.codigo || "";
         nombre.value = producto.nombre || "";
@@ -391,6 +415,7 @@ if (usuario.rol !== "admin") {
                 precio_bcv: bcvNum,
                 exento_iva: exentoIva.checked ? 1 : 0,
                 unidad_medida: unidadMedidaVal,
+                categoria_id: (document.getElementById("categoria_id") as HTMLSelectElement)?.value || null,
                 seriales,
             }),
         });

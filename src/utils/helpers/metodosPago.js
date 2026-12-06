@@ -49,7 +49,7 @@ export function etiquetaPago(moneda, metodo) {
  * @returns {OpcionPago[]}
  */
 export function monedasPagoDisponibles(tasas, { soloDivisas = false } = {}) {
-    const bs = !soloDivisas && Number(tasas?.bs ?? tasas?.tasa_bcv) > 0;
+    const bs = !soloDivisas && Number(tasas?.tasa_divisas ?? tasas?.valor) > 0;
     /** @type {OpcionPago[]} */
     const monedas = [{ id: MONEDAS.USD, etiqueta: 'USD' }];
     if (bs) monedas.push({ id: MONEDAS.BS, etiqueta: 'Bs' });
@@ -76,8 +76,9 @@ export function parsearLineaPago(pago, monedaBase, tasas) {
         return { ok: false, error: `El método de pago no es válido para ${etiquetaMoneda(moneda)}` };
     }
 
-    if (moneda === MONEDAS.BS && !(Number(tasas?.bs ?? tasas?.tasa_bcv) > 0)) {
-        return { ok: false, error: 'No hay tasa Bs del día para registrar un pago en bolívares' };
+    const tasaDivisas = Number(tasas?.tasa_divisas ?? tasas?.valor) || 0;
+    if (moneda === MONEDAS.BS && !(tasaDivisas > 0)) {
+        return { ok: false, error: 'No hay tasa en divisas del día para registrar un pago en bolívares' };
     }
 
     const montoOk = parsearMontoPago(pago?.monto);
@@ -97,7 +98,7 @@ export function parsearLineaPago(pago, monedaBase, tasas) {
             monto_base: Math.round(montoBase * 10000) / 10000,
             moneda_base: base,
             tasa_cop: 0,
-            tasa_bs: Number(tasas?.bs ?? tasas?.tasa_bcv) || 0,
+            tasa_bs: tasaDivisas,
             etiqueta: etiquetaPago(moneda, metodo),
         },
     };

@@ -10,8 +10,8 @@ if (!usuario) {
 
 <Layout>
     <header class="page-header">
-        <p class="eyebrow">Configuración Fiscal y Monetaria</p>
-        <h1>Tasas y Retenciones</h1>
+        <p class="eyebrow">Configuración Monetaria</p>
+        <h1>Tasas de Cambio</h1>
     </header>
 
     <section class="tasas-resumen">
@@ -23,14 +23,14 @@ if (!usuario) {
             <p class="eyebrow">Tasa BCV (USD → Bs)</p>
             <p><span id="tasaBsTexto">—</span></p>
         </article>
-        <article>
+        <article style="display: none;">
             <p class="eyebrow">Alícuota IVA Fiscal</p>
             <p><span id="ivaPorcentajeTexto">16</span>%</p>
             <small class="resumen-hint"
                 >Calculado sobre Base Imponible BCV</small
             >
         </article>
-        <article>
+        <article style="display: none;">
             <p class="eyebrow">Retención de IVA</p>
             <p><span id="retencionIvaTexto">75</span>%</p>
             <small class="resumen-hint"
@@ -69,22 +69,23 @@ if (!usuario) {
                 />
             </div>
 
-            <div class="form-section-title">
+            <div class="form-section-title" style="display: none;">
                 <h2>Retenciones e Impuestos</h2>
             </div>
 
-            <div class="form-field">
+            <div class="form-field" style="display: none;">
                 <label for="ivaPorcentaje">IVA General (%)</label>
                 <input
                     type="text"
                     id="ivaPorcentaje"
                     name="ivaPorcentaje"
                     placeholder="Ej. 16"
+                    value="16"
                     required
                 />
             </div>
 
-            <div class="form-field">
+            <div class="form-field" style="display: none;">
                 <label for="retencionIvaPorcentaje"
                     >Retención de IVA por defecto (%)</label
                 >
@@ -103,7 +104,7 @@ if (!usuario) {
             </div>
 
             <div class="form-actions">
-                <button type="submit">Actualizar tasas y retenciones</button>
+                <button type="submit">Actualizar tasas</button>
             </div>
         </form>
     </section>

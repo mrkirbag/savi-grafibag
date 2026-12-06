@@ -26,14 +26,12 @@ Es tu centro de control diario. Al entrar verás:
 
 ---
 
-## 3. Tasas y Retenciones (Configuración Fiscal y Monetaria)
+## 3. Tasas de Cambio
 
 Antes de iniciar las operaciones del día, es recomendable verificar este módulo en el menú lateral:
 
-- **Tasa Divisas (USD → Bs):** Tasa de cambio en bolívares utilizada para calcular el precio en Bs a partir del precio en divisas (`precio_divisas × tasa_divisas`).
-- **Tasa BCV (USD → Bs):** Tasa oficial del Banco Central de Venezuela utilizada para calcular el valor en divisas a BCV (`precio_bs ÷ tasa_bcv`) y la facturación fiscal en bolívares.
-- **Alícuota IVA General (%):** Porcentaje de IVA vigente (por defecto `16%`), calculado sobre la base imponible BCV en documentos fiscales.
-- **Retención de IVA (%):** Porcentaje de retención por defecto (por ejemplo `75%`) aplicable a operaciones con contribuyentes especiales.
+- **Tasa Divisas (USD → Bs):** Tasa de cambio en bolívares utilizada para todas las conversiones entre USD y Bs en **Notas de Entrega**, **métodos de pago en bolívares**, **abonos** y **Cierre por Categorías** (`monto_usd × tasa_divisas` y `monto_bs ÷ tasa_divisas`).
+- **Tasa BCV (USD → Bs):** Tasa oficial del Banco Central de Venezuela utilizada únicamente como referencia para calcular el **Precio BCV** a partir de bolívares (`precio_bs ÷ tasa_bcv`).
 
 > **Importante:** Cada venta o compra guarda las tasas vigentes del momento en que se emitió, por lo que actualizar la tasa hoy no altera tus documentos históricos.
 
@@ -49,36 +47,27 @@ En el módulo **Clientes** puedes:
 
 ---
 
-## 5. Inventario (Productos)
+## 5. Inventario (Productos y Categorías)
 
 *(Disponible para Administrador)*
 
-Desde **Inventario** controlas todo tu catálogo de mercancía:
-- **Registro completo:** Al agregar o editar un producto puedes definir su código, nombre, **descripción**, unidad de medida, costo y precios.
+Desde **Inventario** controlas todo tu catálogo de mercancía y su clasificación:
+- **Gestión de Categorías:** Usa el botón **Categorías** (ubicado a la izquierda de **Agregar producto**) para crear, editar y eliminar categorías, viendo cuántos productos tiene asignados cada una.
+- **Filtro por Categoría:** En la barra de búsqueda superior puedes filtrar los productos por categoría (o ver los que están *Sin categoría*) combinado con la búsqueda por nombre o código.
+- **Registro completo:** Al agregar o editar un producto puedes definir su código, nombre, **descripción**, unidad de medida, **categoría**, costo y precios.
 - **Precios diferenciados:** Al definir el **Precio en Divisas (USD)**, el sistema lo multiplica por la **Tasa Divisas** para obtener el precio en Bs y lo divide entre la **Tasa BCV** para calcular automáticamente el **Precio BCV (USD)** (editable manualmente si lo necesitas).
-- **Condición fiscal por producto:** Marca si el producto es **Gravado** (aplica IVA en factura fiscal) o **Exento de IVA**.
 - **Control de Seriales:** Para equipos o artículos que lo requieran, puedes llevar el registro individual de sus números de serial al comprar y seleccionarlos al vender.
 - **Movimientos manuales e historial:** Registra entradas o salidas especiales de mercancía (por ejemplo, ajustes o mermas) y consulta el historial completo de movimientos de cada artículo.
 
 ---
 
-## 6. Compras y Fiscalización de Compras
+## 6. Compras (Notas de Entrega)
 
 *(Disponible para Administrador)*
 
-Al registrar una compra en **Compras → Registrar compra**, el sistema te permite diferenciar claramente el tipo de respaldo recibido de tu proveedor:
-
-### A. Factura Fiscal (Con IVA)
-Ideal para compras formales que generan crédito fiscal:
-- Permite registrar **N° de Factura** y **N° de Control**.
-- Registra el **RIF / C.I. del proveedor**.
-- Calcula el **IVA de la compra** y permite aplicar **Retención de IVA** (`0%` sin retención, `75%` agente de retención o `100%` retención total) junto con su **N° de Comprobante de Retención**.
-- En el listado de compras queda identificada con la etiqueta **FACTURA FISCAL** y muestra el crédito fiscal y la retención aplicada.
-
-### B. Nota de Entrega (Sin IVA)
-Pensada para compras internas, reposiciones sin factura fiscal o inventario inicial:
-- No solicita número de factura ni de control.
-- No calcula IVA ni retenciones.
+Al registrar una compra en **Compras → Registrar compra**, el documento queda bloqueado en modalidad **Nota de Entrega (Sin IVA)** para llevar el control directo de mercancía y costos:
+- Permite indicar un **N° Nota / Referencia (opcional)** y el **RIF / C.I. del proveedor**.
+- Si agregas un **producto nuevo** directamente desde la compra, puedes asignarle su **Categoría** de inmediato.
 - Aumenta el stock de tus productos de inmediato y queda marcada como **NOTA ENTREGA**.
 
 ### Condición de Pago: Contado o A Crédito, Flete y Edición de Compras
@@ -95,16 +84,16 @@ En el módulo **Proveedores** ves el directorio completo de tus proveedores junt
 ### Cuentas por Pagar (Deudas con Proveedores)
 Desde el módulo **Cuentas por Pagar** en el menú lateral llevas el control consolidado de lo que debes a cada proveedor:
 - **Vista agrupada por proveedor:** Ves una sola fila por proveedor con el total de compras a crédito, deuda total, total abonado y **saldo pendiente**.
-- **Detalle y abonos:** Al entrar en **Ver / Abonar**, visualizas todas las compras a crédito de ese proveedor, su historial de pagos y puedes **registrar abonos** en **USD o Bolívares (BCV)**, aplicándolos a una factura/nota específica o automáticamente a las deudas más antiguas.
+- **Detalle y abonos:** Al entrar en **Ver / Abonar**, visualizas todas las compras a crédito de ese proveedor, su historial de pagos y puedes **registrar abonos** en **USD o Bolívares** (convertidos según la **Tasa Divisas**), aplicándolos a una nota específica o automáticamente a las deudas más antiguas.
 
 ### Importación y Exportación con Excel
 En la barra superior de **Compras** cuentas con dos herramientas clave:
-- **Importar desde Excel:** Carga inventario masivamente desde un archivo `.xlsx` (puedes descargar la **Plantilla (.xlsx)** directamente desde esa ventana). También te permite elegir si la carga entra como **Nota de Entrega / Inventario Inicial (Sin IVA)** o como **Factura Fiscal de Compra (Con IVA)**.
+- **Importar desde Excel:** Carga inventario masivamente desde un archivo `.xlsx` (puedes descargar la **Plantilla (.xlsx)** directamente desde esa ventana) como **Nota de Entrega / Inventario Inicial (Sin IVA)**.
 - **Exportar a Excel:** Descarga el listado completo de tus compras registradas en formato hoja de cálculo.
 
 ---
 
-## 7. Ventas y Fiscalización (Facturas vs Notas de Entrega)
+## 7. Ventas (Notas de Entrega)
 
 El módulo de **Ventas** es el corazón de la operación diaria.
 
@@ -118,26 +107,19 @@ El módulo de **Ventas** es el corazón de la operación diaria.
   - **Lista de ventas y desglose por producto:** Muestra cada venta (de contado o a crédito, calculada sobre el valor total de la venta) con su costo, valor de venta y ganancia, junto con la tabla detallada de cada producto vendido (`código`, `producto`, `cantidad`, `costo unitario`, `costo total`, `precio de venta`, `valor de venta` y `ganancia`).
   - **Exportación:** Puedes generar el documento mediante **Imprimir / Guardar PDF** o descargarlo con **Exportar Excel** (con hojas de `Resumen por Venta` y `Detalle por Producto`).
 
-### Dos Modalidades de Documento en Ventas
-Al emitir una venta (**Ventas → Registrar venta**), el sistema te ofrece dos opciones claras según la necesidad del cliente:
-
-#### 1. Factura en Bs (Precio BCV) — Modalidad Fiscal
-- Trabaja sobre la **Base Imponible BCV** convertida a Bolívares según la tasa BCV del día.
-- Aplica automáticamente el **IVA** solo a los productos gravados (respetando los productos marcados como exentos).
-- Soporta el registro de **Retención de IVA** cuando el cliente sea agente de retención.
-- Genera un documento formal con desglose de base imponible, exento, IVA y total en Bs (con su referencia).
-
-#### 2. Nota de Entrega en Divisas — Modalidad Comercial
-- Trabaja directamente con el **precio en Divisas (USD)**.
-- No calcula IVA al momento de emitirla, agilizando despachos rápidos o ventas acordadas en divisas.
-- **Facturación posterior:** Si un cliente recibió una Nota de Entrega y luego solicita su factura fiscal, desde el detalle de la venta puedes convertir/facturar esa nota para darle respaldo fiscal sin perder el historial.
+### Modalidad de Documento: Nota de Entrega en Divisas
+Al emitir una venta (**Ventas → Agregar venta (Nota de Entrega)**), el documento opera únicamente como **Nota de Entrega en Divisas (Sin IVA)**:
+- Trabaja directamente con el **precio en Divisas (USD)** y muestra su equivalente en **Bolívares (Bs)** calculado con la **Tasa Divisas**.
+- No calcula IVA ni retenciones.
 
 ### Métodos de Pago y Condición de Venta
-- **Venta de Contado:** Puedes cobrar en un solo método o combinar **pagos mixtos** (por ejemplo, una parte en efectivo USD o Zelle/Binance y otra en Pago Móvil/Transferencia/Punto de venta en Bs).
+- **Venta de Contado:** Puedes cobrar en una sola moneda o combinar **pagos mixtos en USD y Bolívares** (convertidos según la **Tasa Divisas**):
+  - **En USD:** Efectivo, Zelle, Binance, Nota de crédito.
+  - **En Bolívares (Bs):** Transferencia, **Pago móvil**, Punto de venta.
 - **Venta a Crédito:** Puedes dejar la venta como crédito (total o con un pago inicial) asociada a un cliente para hacerle seguimiento desde el módulo de Cuentas por Cobrar.
-- **Gasto de Flete (opcional):** Si una venta incluye flete, marca la casilla **Registrar monto de flete** e ingresa el monto en USD. El cliente paga exactamente el mismo total de la factura/nota y el comprobante impreso no se altera; el flete queda registrado como constancia visual y se descuenta estadísticamente de la caja y de las utilidades reales en **Reportes**.
-- **Ganancia Aproximada (vista interna):** En el listado de **Ventas** y en la vista de detalle de cada venta se muestra la casilla **Ganancia Aproximada** (`≈`) en USD y Bs, calculada netamente como `precio de venta − costo de compra` de los productos (sin incluir fletes ni depender de abonos o créditos, pudiendo mostrar valores negativos). Nunca se imprime en facturas ni notas de entrega.
-- **Impresión:** Al completar la venta puedes imprimir o reimprimir el comprobante en cualquier momento desde el detalle de la venta.
+- **Gasto de Flete (opcional):** Si una venta incluye flete, marca la casilla **Registrar monto de flete** e ingresa el monto en USD. El cliente paga exactamente el mismo total de la nota y el comprobante impreso no se altera; el flete queda registrado como constancia visual y se descuenta estadísticamente de la caja y de las utilidades reales en **Reportes**.
+- **Ganancia Aproximada (vista interna):** En el listado de **Ventas** y en la vista de detalle de cada venta se muestra la casilla **Ganancia Aproximada** (`≈`) en USD y Bs, calculada netamente como `precio de venta − costo de compra` de los productos (sin incluir fletes ni depender de abonos o créditos, pudiendo mostrar valores negativos). Nunca se imprime en las notas de entrega.
+- **Impresión:** Al completar la venta puedes imprimir o reimprimir el comprobante en cualquier momento desde el detalle de la venta; los pagos recibidos se imprimen en la moneda y método seleccionados.
 
 ---
 
@@ -172,11 +154,23 @@ El módulo **Cuentas por Cobrar** te permite llevar el control consolidado de to
 - **Detalle y Abonos:** Al hacer clic en **Ver / Abonar** sobre un cliente puedes:
   - Ver todas sus ventas a crédito con su fecha de vencimiento y estado individual (con enlace al detalle de cada una).
   - Consultar el historial completo de abonos realizados por ese cliente.
-  - **Registrar un nuevo abono** en **USD o Bolívares (BCV)**, eligiendo si deseas aplicarlo a una venta puntual o que el sistema lo distribuya automáticamente desde las más antiguas hasta las más recientes. Al saldarse por completo, la cuenta queda marcada como **Saldada**.
+  - **Registrar un nuevo abono** en **USD o Bolívares** (convertidos según la **Tasa Divisas**), eligiendo si deseas aplicarlo a una venta puntual o que el sistema lo distribuya automáticamente desde las más antiguas hasta las más recientes. Al saldarse por completo, la cuenta queda marcada como **Saldada**.
 
 ---
 
-## 11. Reportes y Estadísticas
+## 11. Cierre por Categorías
+
+*(Disponible para Administrador)*
+
+En el módulo **Cierre por Categorías** (en la sección **Detalle** del menú lateral) puedes controlar las ventas, costos y ganancias agrupadas por cada categoría de producto:
+- **Consulta por Día o Período:** Selecciona las fechas **Desde** y **Hasta** (por defecto ambas en la fecha actual de Venezuela). Si ambas son iguales muestra el cierre de ese día; si son distintas suma todo el período seleccionado.
+- **Resumen del Período:** Tarjetas con el total de **Productos Vendidos**, **Monto Total Vendido**, **Costo de Productos** y **Ganancia del Día**, expresados en **USD** y su equivalente en **Bs** según la **Tasa Divisas**.
+- **Desglose por Categoría y Detalle de Productos:** Tabla con cada categoría y el botón **Ver productos** para abrir la ventana modal con el listado detallado de los artículos vendidos dentro de esa categoría.
+- **Exportación e Impresión:** Descarga el reporte con **Exportar Excel** o imprímelo en formato **hoja Carta** con el botón **Imprimir**.
+
+---
+
+## 12. Reportes y Estadísticas
 
 *(Disponible para Administrador)*
 
@@ -190,7 +184,7 @@ En **Reportes y Estadísticas** obtienes una visión clara del rendimiento del n
 
 ---
 
-## 12. Usuarios y Bitácora de Auditoría
+## 13. Usuarios y Bitácora de Auditoría
 
 *(Disponible para Administrador)*
 

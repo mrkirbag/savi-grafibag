@@ -11,7 +11,13 @@ export async function GET({ request, params }) {
     try {
         await ensureFiscalSchema(db);
         const { id } = params;
-        const producto = await db.execute('SELECT * FROM productos WHERE id = ?', [id]);
+        const producto = await db.execute(
+            `SELECT p.*, c.nombre AS categoria_nombre
+             FROM productos p
+             LEFT JOIN categorias c ON p.categoria_id = c.id
+             WHERE p.id = ?`,
+            [id]
+        );
 
         if (!producto || !producto.rows || producto.rows.length === 0) {
             return new Response(JSON.stringify({ message: 'No hay producto con ese ID' }), {

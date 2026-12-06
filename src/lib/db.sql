@@ -27,6 +27,7 @@ PRAGMA foreign_keys = OFF;
 -- DROP TABLE IF EXISTS pagos_venta;
 -- DROP TABLE IF EXISTS ventas;
 -- DROP TABLE IF EXISTS productos;
+-- DROP TABLE IF EXISTS categorias;
 -- DROP TABLE IF EXISTS clientes;
 -- DROP TABLE IF EXISTS usuarios;
 -- DROP TABLE IF EXISTS tasa;
@@ -81,6 +82,17 @@ CREATE TABLE IF NOT EXISTS proveedores (
 );
 
 -- -----------------------------------------------------------------------------
+-- categorias
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS categorias (
+    id             TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    nombre         TEXT NOT NULL UNIQUE,
+    descripcion    TEXT NOT NULL DEFAULT '',
+    estatus        TEXT NOT NULL DEFAULT 'activo' CHECK (estatus IN ('activo', 'inactivo')),
+    fecha_creacion TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- -----------------------------------------------------------------------------
 -- productos
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS productos (
@@ -95,6 +107,7 @@ CREATE TABLE IF NOT EXISTS productos (
     precio_bcv     REAL    NOT NULL DEFAULT 0 CHECK (precio_bcv >= 0),
     exento_iva     INTEGER NOT NULL DEFAULT 0 CHECK (exento_iva IN (0, 1)),
     unidad_medida  TEXT    NOT NULL DEFAULT '',
+    categoria_id   TEXT    REFERENCES categorias(id),
     estatus        TEXT    NOT NULL DEFAULT 'activo' CHECK (estatus IN ('activo', 'inactivo'))
 );
 

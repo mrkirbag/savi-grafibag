@@ -66,6 +66,13 @@ if (usuario.rol !== 'admin') {
             </div>
 
             <div class="form-field">
+                <label for="categoria_id">Categoría</label>
+                <select name="categoria_id" id="categoria_id">
+                    <option value="">Sin categoría</option>
+                </select>
+            </div>
+
+            <div class="form-field">
                 <label for="stock">Stock inicial</label>
                 <input
                     type="text"
@@ -111,7 +118,7 @@ if (usuario.rol !== 'admin') {
                 <span class="precio-preview" id="previewBcv">Equivalente en Bs: —</span>
             </div>
 
-            <div class="form-field toggle-field">
+            <div class="form-field toggle-field" style="display: none;">
                 <label class="toggle-container" for="chkExentoIva">
                     <div>
                         <span class="toggle-label">¿Producto Exento de IVA?</span>
@@ -124,7 +131,7 @@ if (usuario.rol !== 'admin') {
                 </label>
             </div>
 
-            <div class="form-field toggle-field">
+            <div class="form-field toggle-field" style="display: none;">
                 <label class="toggle-container" for="chkSeriales">
                     <span class="toggle-label">¿El producto tiene números de serie?</span>
                     <div class="toggle-switch">
@@ -296,6 +303,7 @@ if (usuario.rol !== 'admin') {
     const precioDivisasInput = document.getElementById('precio_divisas') as HTMLInputElement;
     const precioBcvInput = document.getElementById('precio_bcv') as HTMLInputElement;
     const chkExentoIva = document.getElementById('chkExentoIva') as HTMLInputElement;
+    const categoriaSelect = document.getElementById('categoria_id') as HTMLSelectElement;
     const previewDivisas = document.getElementById('previewDivisas') as HTMLElement;
     const previewBcv = document.getElementById('previewBcv') as HTMLElement;
 
@@ -308,6 +316,18 @@ if (usuario.rol !== 'admin') {
     async function cargarPreviews() {
         tasasActuales = await obtenerTasas();
         actualizarDesdeDivisas();
+        try {
+            const res = await fetch('/api/categorias');
+            if (res.ok && categoriaSelect) {
+                const cats = await res.json();
+                if (Array.isArray(cats)) {
+                    categoriaSelect.innerHTML = `<option value="">Sin categoría</option>` +
+                        cats.map((c: any) => `<option value="${c.id}">${String(c.nombre || '').toUpperCase()}</option>`).join('');
+                }
+            }
+        } catch (err) {
+            console.error('Error cargando categorías:', err);
+        }
     }
 
     function actualizarDesdeDivisas() {
@@ -333,11 +353,7 @@ if (usuario.rol !== 'admin') {
         const valBcv = parseFloat((precioBcvInput.value || '').replace(',', '.'));
         if (Number.isFinite(valBcv) && valBcv > 0) {
             const calc = convertirPrecioBcv(valBcv, tasasActuales, { exento: chkExentoIva.checked });
-            if (calc.exento) {
-                previewBcv.textContent = `Base Exenta en Bs: ${formatearMoneda(calc.baseBs, 'BS')}`;
-            } else {
-                previewBcv.textContent = `Base Bs: ${formatearMoneda(calc.baseBs, 'BS')} · Con IVA (${calc.alicuota}%): ${formatearMoneda(calc.totalBs, 'BS')} (${formatearMoneda(calc.totalUsd, 'USD')})`;
-            }
+            previewBcv.textContent = `Equivalente en Bs: ${formatearMoneda(calc.baseBs, 'BS')}`;
         } else {
             previewBcv.textContent = 'Equivalente en Bs: —';
         }
@@ -459,6 +475,7 @@ if (usuario.rol !== 'admin') {
                 precio_bcv: precioBcvNum,
                 exento_iva: chkExentoIva.checked ? 1 : 0,
                 unidad_medida,
+                categoria_id: categoriaSelect?.value || null,
                 seriales
             })
         });

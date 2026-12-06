@@ -23,8 +23,8 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
 
 <Layout>
     <header class="page-header">
-        <p class="eyebrow">Facturación y Ventas</p>
-        <h1>Emitir Factura Fiscal o Nota de Entrega</h1>
+        <p class="eyebrow">Notas de Entrega y Ventas</p>
+        <h1>Emitir Nota de Entrega</h1>
     </header>
 
     <div class="btn-add_container">
@@ -41,7 +41,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 >⚠️ Caja Cerrada</strong
             >
             <span style="font-size: 0.88rem;"
-                >Para poder emitir facturas o notas de entrega debes abrir
+                >Para poder emitir notas de entrega debes abrir
                 primero el turno de caja del día.</span
             >
         </div>
@@ -58,7 +58,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 <span class="step-badge">1</span>
                 <div>
                     <p class="eyebrow">Modalidad y Productos</p>
-                    <h2>Selecciona el tipo de documento y agrega productos</h2>
+                    <h2>Agrega los productos a la nota de entrega</h2>
                 </div>
             </div>
 
@@ -69,11 +69,9 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                             id="tipoDocumento"
                             name="tipoDocumento"
                             style="font-weight: 700;"
+                            disabled
                         >
-                            <option value="factura"
-                                >Factura en Bs (Precio BCV)</option
-                            >
-                            <option value="nota_entrega"
+                            <option value="nota_entrega" selected
                                 >Nota de Entrega en Divisas</option
                             >
                         </select>
@@ -238,9 +236,9 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 <span class="step-badge">2</span>
                 <div>
                     <p class="eyebrow" id="eyebrowPaso2">
-                        Finalizar Factura Fiscal
+                        Finalizar Nota de Entrega
                     </p>
-                    <h2 id="tituloPaso2">Cliente, Retenciones de IVA y Pago</h2>
+                    <h2 id="tituloPaso2">Cliente y Pago en Divisas (Sin IVA)</h2>
                 </div>
             </div>
 
@@ -334,7 +332,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                     </select>
                 </div>
 
-                <div class="form-field" id="grupoRetencionIva">
+                <div class="form-field" id="grupoRetencionIva" style="display: none;">
                     <label for="retencionIvaSelect"
                         >Retención de IVA (Contribuyente Especial)</label
                     >
@@ -436,10 +434,10 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 <!-- Desglose Fiscal Completo -->
                 <div class="total-box checkout-total">
                     <p class="total-box_label" id="lblTituloLiquidacion">
-                        Resumen de Factura
+                        Resumen de Nota de Entrega en Divisas (Sin IVA)
                     </p>
                     <div class="fiscal-breakdown">
-                        <div class="fiscal-row" id="filaBaseGravada">
+                        <div class="fiscal-row" id="filaBaseGravada" style="display:none;">
                             <span>Base Imponible Gravada:</span>
                             <strong id="resumenBaseGravada">0.00 Bs</strong>
                         </div>
@@ -451,7 +449,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                             <span>Monto Exento (E):</span>
                             <strong id="resumenExento">0.00 Bs</strong>
                         </div>
-                        <div class="fiscal-row" id="filaIva">
+                        <div class="fiscal-row" id="filaIva" style="display:none;">
                             <span
                                 >IVA (<span id="lblIvaPorcentaje">16</span
                                 >%):</span
@@ -472,10 +470,10 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                         </div>
                         <hr
                             id="separadorFiscal"
-                            style="border:none; border-top:1px dashed rgba(90, 0, 0, 0.3); margin: 0.45rem 0;"
+                            style="display:none; border:none; border-top:1px dashed rgba(90, 0, 0, 0.3); margin: 0.45rem 0;"
                         />
                         <div class="fiscal-row fiscal-row--total">
-                            <span id="lblTotalAPagar">TOTAL FACTURA:</span>
+                            <span id="lblTotalAPagar">TOTAL NOTA DE ENTREGA (DIVISAS):</span>
                             <strong id="totalDeVenta">—</strong>
                         </div>
                         <div
@@ -493,7 +491,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
 
                 <div class="form-actions checkout-actions">
                     <button id="btnFinalizar" type="button"
-                        >Emitir Factura Fiscal (Bs)</button
+                        >Emitir Nota de Entrega (Divisas)</button
                     >
                 </div>
             </form>
@@ -927,7 +925,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
     ) as HTMLSpanElement;
 
     function esModoNotaEntrega() {
-        return tipoDocumentoSelect?.value === "nota_entrega";
+        return true;
     }
 
     async function verificarCajaAbierta() {
@@ -1465,24 +1463,17 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
         const pagosEyebrow = document.getElementById("pagosEyebrow");
         if (pagosEyebrow) {
             pagosEyebrow.textContent = esNota
-                ? "Pago en USD (solo divisas). El total cubierto debe coincidir con la nota de entrega."
+                ? "Puedes combinar USD y Bs. El total cubierto debe coincidir con la nota de entrega."
                 : "Puedes combinar USD y Bs. El total cubierto debe coincidir con la venta.";
         }
 
-        if (esNota && Array.isArray(pagosVenta) && pagosVenta.some((p: any) => p.moneda === "BS")) {
-            pagosVenta.splice(
-                0,
-                pagosVenta.length,
-                ...pagosVenta.filter((p: any) => p.moneda !== "BS"),
-            );
-            renderPagosVenta();
-        }
         rellenarMonedasPago();
     }
 
     tipoDocumentoSelect?.addEventListener("change", () => {
         actualizarModoDocumentoUI();
     });
+    actualizarModoDocumentoUI();
 
     btnagregarProducto.addEventListener("click", async (e: Event) => {
         e.preventDefault();
@@ -1728,7 +1719,18 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             if (filaIva) filaIva.style.display = "none";
             if (filaRetencion) filaRetencion.style.display = "none";
             if (separadorFiscal) separadorFiscal.style.display = "none";
-            if (filaRefSecundaria) filaRefSecundaria.style.display = "none";
+            if (filaRefSecundaria) {
+                const tDivisas = Number(tasasVenta?.tasa_divisas) || 0;
+                if (tDivisas > 0) {
+                    const totalBsNota = redondearBS(totalDivisasUsd * tDivisas);
+                    if (lblRefSecundaria) lblRefSecundaria.textContent = "Equivalente en Bs:";
+                    const resumenRefDivisas = document.getElementById("resumenRefDivisas") as HTMLElement;
+                    if (resumenRefDivisas) resumenRefDivisas.textContent = `${formatearDecimal(totalBsNota, 2, 4)} Bs`;
+                    filaRefSecundaria.style.display = "flex";
+                } else {
+                    filaRefSecundaria.style.display = "none";
+                }
+            }
 
             if (lblTotalAPagar)
                 lblTotalAPagar.textContent = "TOTAL NOTA DE ENTREGA (DIVISAS):";
@@ -1822,7 +1824,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
 
     function rellenarMonedasPago() {
         const monedas = monedasPagoDisponibles(tasasVenta, {
-            soloDivisas: esModoNotaEntrega(),
+            soloDivisas: false,
         });
         const actual = pagoMonedaSelect.value;
         pagoMonedaSelect.innerHTML = monedas
@@ -1864,18 +1866,28 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
 
     function renderPagosVenta() {
         const resumen = resumenActualPagos();
-        pagosCubierto.textContent = resumen.cubiertoTexto;
-        pagosFalta.textContent = resumen.completo ? "0" : resumen.restanteTexto;
+        const tDivisas = Number(tasasVenta?.tasa_divisas) || 0;
+        pagosCubierto.textContent = tDivisas > 0
+            ? `${resumen.cubiertoTexto} (${formatearDecimal(redondearBS(resumen.cubierto * tDivisas), 2, 4)} Bs)`
+            : resumen.cubiertoTexto;
+        pagosFalta.textContent = resumen.completo
+            ? "0"
+            : (tDivisas > 0
+                ? `${resumen.restanteTexto} (${formatearDecimal(redondearBS(resumen.restante * tDivisas), 2, 4)} Bs)`
+                : resumen.restanteTexto);
         pagosVentaResumen.classList.toggle("is-completo", resumen.completo);
         pagosVentaTablaWrap.hidden = pagosVenta.length === 0;
         listaPagosVenta.innerHTML = "";
 
         pagosVenta.forEach((pago, indice) => {
+            const eqBs = tDivisas > 0
+                ? ` <small style="color:var(--text-muted);">(${formatearDecimal(redondearBS(pago.monto_base * tDivisas), 2, 4)} Bs)</small>`
+                : "";
             const fila = document.createElement("tr");
             fila.innerHTML = `
                 <td data-label="Método">${etiquetaPago(pago.moneda, pago.metodo)}</td>
                 <td data-label="Recibido">${formatearMoneda(pago.monto, pago.moneda)}</td>
-                <td data-label="Equivalente">${formatearMoneda(pago.monto_base, monedaBase)}</td>
+                <td data-label="Equivalente">${formatearMoneda(pago.monto_base, monedaBase)}${eqBs}</td>
                 <td class="acciones"></td>
             `;
             const btnEliminar = document.createElement("button");
@@ -2163,7 +2175,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             totalBase: totalDeVenta,
             monedaBase,
             tasas: tasasVenta,
-            soloDivisas: esModoNotaEntrega(),
+            soloDivisas: false,
         });
 
         if (!pagosValidados.ok) {

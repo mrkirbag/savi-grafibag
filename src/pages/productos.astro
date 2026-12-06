@@ -20,6 +20,10 @@ if (usuario.rol !== 'admin') {
 
     <div class="page-toolbar">
         <div class="toolbar-actions">
+            <button type="button" class="btn-categorias" id="btnCategorias">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                Categorías
+            </button>
             <div class="btn-add_container">
                 <a class="btn-add" href="/productos/agregarProductos">Agregar producto</a>
             </div>
@@ -32,8 +36,12 @@ if (usuario.rol !== 'admin') {
             </div>
         </div>
 
-        <div class="input-busqueda_container">
-            <input type="text" id="inputBusqueda" placeholder="Buscar por nombre o código..." />
+        <div class="input-busqueda_container" style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+            <select id="filtroCategoria" style="min-width:190px; padding:0.65rem 0.9rem; border-radius:10px; border:1px solid var(--border-color, #d1d5db); background:#fff; font-weight:600;">
+                <option value="">Todas las categorías</option>
+                <option value="__sin_categoria__">Sin categoría</option>
+            </select>
+            <input type="text" id="inputBusqueda" placeholder="Buscar por nombre o código..." style="flex:1; min-width:220px;" />
         </div>
     </div>
 
@@ -46,6 +54,7 @@ if (usuario.rol !== 'admin') {
                     <br />
                     Nombre
                 </th>
+                <th>Categoría</th>
                 <th>Cantidad</th>
                 <th>Costo (Compra)</th>
                 <th>Precio Divisas (Bs)</th>
@@ -82,13 +91,40 @@ if (usuario.rol !== 'admin') {
         const btnVerMas = document.getElementById('btnVerMas') as HTMLButtonElement;
         const btnVerAnterior = document.getElementById('btnVerAnterior') as HTMLButtonElement;
         const busqueda = document.getElementById('inputBusqueda') as HTMLInputElement;
+        const filtroCategoria = document.getElementById('filtroCategoria') as HTMLSelectElement;
+        const btnCategorias = document.getElementById('btnCategorias') as HTMLButtonElement;
 
         busqueda.value = '';
 
+        let categoriasListadas = [] as any[];
         let productosListados = [] as any[];
         let productosFiltrados = [] as any[];
         let paginaActual = 1;
         const porPagina = 10;
+
+        async function cargarCategorias() {
+            try {
+                const res = await fetch('/api/categorias');
+                if (!res.ok) return;
+                const data = await res.json();
+                categoriasListadas = Array.isArray(data) ? data : [];
+                const actual = filtroCategoria?.value || '';
+                if (filtroCategoria) {
+                    filtroCategoria.innerHTML = `
+                        <option value="">Todas las categorías</option>
+                        <option value="__sin_categoria__">Sin categoría</option>
+                        ${categoriasListadas
+                            .map((c: any) => `<option value="${c.id}">${String(c.nombre || '').toUpperCase()}</option>`)
+                            .join('')}
+                    `;
+                    if ([...filtroCategoria.options].some((o) => o.value === actual)) {
+                        filtroCategoria.value = actual;
+                    }
+                }
+            } catch (err) {
+                console.error('Error al cargar categorías:', err);
+            }
+        }
 
         const tasas = await obtenerTasas();
 
@@ -109,10 +145,7 @@ if (usuario.rol !== 'admin') {
             const refBs = calc.baseBs > 0
                 ? `<br /><span style="font-size: .76rem; color: var(--secondary-color); font-weight: 600;">Base: ${formatearMoneda(calc.baseBs, 'BS')}</span>`
                 : '';
-            const etiquetaIva = calc.exento
-                ? `<br /><span style="display:inline-block; margin-top:2px; font-size:0.65rem; padding:1px 6px; border-radius:99px; background:rgba(16,185,129,0.14); color:#047857; font-weight:700;">EXENTO IVA</span>`
-                : `<br /><span style="font-size:0.7rem; color:var(--text-muted);">+IVA (${calc.alicuota}%): ${formatearMoneda(calc.totalBs, 'BS')}</span>`;
-            return `<strong>${formatearMoneda(calc.baseUsd, 'USD')}</strong>${refBs}${etiquetaIva}`;
+            return `<strong>${formatearMoneda(calc.baseUsd, 'USD')}</strong>${refBs}`;
         }
 
         async function mostrarPagina(pagina : number) {
@@ -142,12 +175,17 @@ if (usuario.rol !== 'admin') {
                 const precioBcv = Number(producto.precio_bcv ?? producto.venta) || 0;
                 const exentoIva = Boolean(Number(producto.exento_iva));
 
+                const catNombre = producto.categoria_nombre
+                    ? `<span style="display:inline-block; padding:2px 8px; border-radius:99px; font-size:0.74rem; font-weight:700; background:rgba(90,0,0,0.08); color:var(--primary-color, #5a0000);">${String(producto.categoria_nombre).toUpperCase()}</span>`
+                    : `<span style="font-size:0.78rem; color:var(--text-muted);">Sin categoría</span>`;
+
                 tr.innerHTML = `    
                     <td data-label="Código y Nombre">
                         <strong>${producto.codigo}</strong>
                         <br />
                         ${producto.nombre.toUpperCase()}
                     </td>
+                    <td data-label="Categoría">${catNombre}</td>
                     <td data-label="Cantidad">${producto.stock} ${producto.unidad_medida}</td>
                     <td data-label="Costo (Compra)">${htmlCosto(costo)}</td>
                     <td data-label="Precio Divisas (Bs)">${htmlPrecioDivisas(precioDivisas)}</td>
@@ -237,14 +275,23 @@ if (usuario.rol !== 'admin') {
         }
 
         function aplicarFiltro(texto : string) : any[] {
-            if (!texto.trim()) return [...productosListados];
+            const filtro = texto.trim().toLowerCase();
+            const catId = filtroCategoria?.value || '';
 
-            const filtro = texto.toLowerCase();
+            return productosListados.filter(producto => {
+                const coincideTexto = !filtro ||
+                    producto.nombre.toLowerCase().includes(filtro) ||
+                    producto.codigo.toLowerCase().includes(filtro);
 
-            return productosListados.filter(producto =>
-                producto.nombre.toLowerCase().includes(filtro) ||
-                producto.codigo.toLowerCase().includes(filtro)
-            );
+                let coincideCat = true;
+                if (catId === '__sin_categoria__') {
+                    coincideCat = !producto.categoria_id;
+                } else if (catId) {
+                    coincideCat = String(producto.categoria_id || '') === catId;
+                }
+
+                return coincideTexto && coincideCat;
+            });
         }
 
         async function cargarProductos() {
@@ -262,7 +309,7 @@ if (usuario.rol !== 'admin') {
                 }
 
                 productosListados = data;
-                productosFiltrados = [...productosListados];
+                productosFiltrados = aplicarFiltro(busqueda.value);
                 mostrarPagina(paginaActual);
             } catch (err) {
                 console.error('Error al cargar productos:', err);
@@ -270,6 +317,12 @@ if (usuario.rol !== 'admin') {
         }
 
         busqueda.addEventListener('input', () => {
+            paginaActual = 1;
+            productosFiltrados = aplicarFiltro(busqueda.value);
+            mostrarPagina(paginaActual);
+        });
+
+        filtroCategoria?.addEventListener('change', () => {
             paginaActual = 1;
             productosFiltrados = aplicarFiltro(busqueda.value);
             mostrarPagina(paginaActual);
@@ -287,7 +340,170 @@ if (usuario.rol !== 'admin') {
             }
         });
 
+        await cargarCategorias();
         cargarProductos();
+
+        function abrirModalCategorias() {
+            const overlay = document.getElementById('overlay');
+            const modal = document.getElementById('modal');
+            if (!overlay || !modal) return;
+
+            modal.style.padding = '0';
+            modal.style.background = 'transparent';
+            modal.style.boxShadow = 'none';
+            modal.style.border = 'none';
+            modal.style.width = 'min(100%, 640px)';
+
+            let editandoId = '';
+
+            const renderContenido = () => {
+                const filasHtml = categoriasListadas.length === 0
+                    ? `<tr><td colspan="4" style="text-align:center; padding:1rem; color:#64748b;">No hay categorías registradas aún.</td></tr>`
+                    : categoriasListadas.map((c: any) => `
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:0.55rem 0.65rem; font-weight:700;">${String(c.nombre || '').toUpperCase()}</td>
+                            <td style="padding:0.55rem 0.65rem; color:#475569; font-size:0.85rem;">${c.descripcion || '—'}</td>
+                            <td style="padding:0.55rem 0.65rem; text-align:center;">${Number(c.total_productos) || 0}</td>
+                            <td style="padding:0.55rem 0.65rem; text-align:right; white-space:nowrap;">
+                                <button type="button" class="btn-cat-edit" data-id="${c.id}" style="padding:0.35rem 0.65rem; border-radius:8px; border:none; background:#e2e8f0; color:#1e293b; font-weight:700; cursor:pointer; margin-right:0.35rem; font-size:0.78rem;">Editar</button>
+                                <button type="button" class="btn-cat-del" data-id="${c.id}" style="padding:0.35rem 0.65rem; border-radius:8px; border:none; background:rgba(220,38,38,0.12); color:#dc2626; font-weight:700; cursor:pointer; font-size:0.78rem;">Eliminar</button>
+                            </td>
+                        </tr>
+                    `).join('');
+
+                modal.innerHTML = `
+                    <div class="modal-info-card" style="background:#fff; border-radius:16px; padding:clamp(1rem, 3vw, 1.5rem); box-shadow:0 20px 50px rgba(0,0,0,0.2); max-height:85vh; display:flex; flex-direction:column; overflow:hidden;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-shrink:0;">
+                            <div>
+                                <p class="eyebrow" style="margin:0;">Inventario</p>
+                                <h2 style="margin:0; font-size:1.25rem;">Gestión de Categorías</h2>
+                            </div>
+                            <button type="button" id="btnCerrarModalCat" style="background:none; border:none; font-size:1.35rem; cursor:pointer; color:#64748b;">✕</button>
+                        </div>
+
+                        <form id="formCategoriaModal" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.75rem; margin-bottom:1rem; padding:1rem; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0; flex-shrink:0;">
+                            <div style="display:flex; flex-direction:column; gap:0.3rem;">
+                                <label for="catNombreInput" style="font-size:0.82rem; font-weight:700;">Nombre *</label>
+                                <input type="text" id="catNombreInput" required placeholder="Ej. Aceites, Filtros..." style="padding:0.55rem 0.75rem; border-radius:8px; border:1px solid #cbd5e1; width:100%; box-sizing:border-box;" />
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:0.3rem;">
+                                <label for="catDescInput" style="font-size:0.82rem; font-weight:700;">Descripción (opcional)</label>
+                                <input type="text" id="catDescInput" placeholder="Detalle breve..." style="padding:0.55rem 0.75rem; border-radius:8px; border:1px solid #cbd5e1; width:100%; box-sizing:border-box;" />
+                            </div>
+                            <div style="grid-column:1 / -1; display:flex; justify-content:flex-end; gap:0.5rem; flex-wrap:wrap;">
+                                <button type="button" id="btnCancelarEditCat" style="display:none; padding:0.55rem 1rem; border-radius:8px; border:1px solid #cbd5e1; background:#fff; cursor:pointer; font-weight:600;">Cancelar edición</button>
+                                <button type="submit" id="btnGuardarCat" style="padding:0.55rem 1.15rem; border-radius:8px; border:none; background:var(--primary-color, #5a0000); color:#fff; cursor:pointer; font-weight:700;">Guardar categoría</button>
+                            </div>
+                        </form>
+
+                        <div style="overflow:auto; flex:1; min-height:0; border:1px solid #e2e8f0; border-radius:10px;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+                                <thead style="position:sticky; top:0; z-index:1;">
+                                    <tr style="background:#f1f5f9; text-align:left;">
+                                        <th style="padding:0.55rem 0.65rem;">Nombre</th>
+                                        <th style="padding:0.55rem 0.65rem;">Descripción</th>
+                                        <th style="padding:0.55rem 0.65rem; text-align:center;">Productos</th>
+                                        <th style="padding:0.55rem 0.65rem; text-align:right;">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${filasHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+
+                const formCat = document.getElementById('formCategoriaModal') as HTMLFormElement;
+                const catNombreInput = document.getElementById('catNombreInput') as HTMLInputElement;
+                const catDescInput = document.getElementById('catDescInput') as HTMLInputElement;
+                const btnGuardarCat = document.getElementById('btnGuardarCat') as HTMLButtonElement;
+                const btnCancelarEditCat = document.getElementById('btnCancelarEditCat') as HTMLButtonElement;
+
+                document.getElementById('btnCerrarModalCat')?.addEventListener('click', cerrarModal);
+
+                btnCancelarEditCat?.addEventListener('click', () => {
+                    editandoId = '';
+                    catNombreInput.value = '';
+                    catDescInput.value = '';
+                    btnGuardarCat.textContent = 'Guardar categoría';
+                    btnCancelarEditCat.style.display = 'none';
+                });
+
+                formCat?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const nombre = catNombreInput.value.trim();
+                    const descripcion = catDescInput.value.trim();
+                    if (!nombre) {
+                        mostrarError('El nombre de la categoría es obligatorio');
+                        return;
+                    }
+                    btnGuardarCat.disabled = true;
+                    try {
+                        const url = editandoId ? `/api/categorias/${editandoId}` : '/api/categorias';
+                        const method = editandoId ? 'PUT' : 'POST';
+                        const res = await fetch(url, {
+                            method,
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ nombre, descripcion }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            mostrarError(data.error || 'No se pudo guardar la categoría');
+                            btnGuardarCat.disabled = false;
+                            return;
+                        }
+                        mostrarMensaje(data.message || 'Categoría guardada');
+                        editandoId = '';
+                        await cargarCategorias();
+                        await cargarProductos();
+                        renderContenido();
+                    } catch {
+                        mostrarError('Error de conexión al guardar la categoría');
+                        btnGuardarCat.disabled = false;
+                    }
+                });
+
+                modal.querySelectorAll('.btn-cat-edit').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const id = (btn as HTMLElement).dataset.id || '';
+                        const cat = categoriasListadas.find((c: any) => String(c.id) === id);
+                        if (!cat) return;
+                        editandoId = id;
+                        catNombreInput.value = cat.nombre || '';
+                        catDescInput.value = cat.descripcion || '';
+                        btnGuardarCat.textContent = 'Actualizar categoría';
+                        btnCancelarEditCat.style.display = 'inline-block';
+                        catNombreInput.focus();
+                    });
+                });
+
+                modal.querySelectorAll('.btn-cat-del').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        const id = (btn as HTMLElement).dataset.id || '';
+                        const cat = categoriasListadas.find((c: any) => String(c.id) === id);
+                        if (!cat) return;
+                        try {
+                            const res = await fetch(`/api/categorias/${id}`, { method: 'DELETE' });
+                            const data = await res.json().catch(() => ({}));
+                            if (!res.ok) {
+                                mostrarError(data.error || 'No se pudo eliminar la categoría');
+                                return;
+                            }
+                            mostrarMensaje(data.message || 'Categoría eliminada');
+                            await cargarCategorias();
+                            await cargarProductos();
+                            renderContenido();
+                        } catch {
+                            mostrarError('Error de conexión al eliminar la categoría');
+                        }
+                    });
+                });
+            };
+
+            renderContenido();
+            overlay.classList.remove('oculto');
+        }
+
+        btnCategorias?.addEventListener('click', abrirModalCategorias);
 
         function cerrarModal() {
             const overlay = document.getElementById('overlay');
@@ -426,3 +642,32 @@ if (usuario.rol !== 'admin') {
         }
     });
 </script>
+
+<style>
+    .btn-categorias {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        min-height: 40px;
+        padding: 0.55rem 1.05rem;
+        border-radius: 12px;
+        border: 1.5px solid var(--primary-color, #5a0000);
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--primary-color, #5a0000);
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .btn-categorias:hover {
+        background: rgba(90, 0, 0, 0.08);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 18px rgba(90, 0, 0, 0.12);
+    }
+
+    .btn-categorias:active {
+        transform: translateY(0);
+    }
+</style>

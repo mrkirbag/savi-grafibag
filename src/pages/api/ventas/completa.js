@@ -155,7 +155,7 @@ export async function POST({ request }) {
             totalBase: totalCalculado,
             monedaBase: obtenerMonedaBase(),
             tasas,
-            soloDivisas: esNotaEntrega,
+            soloDivisas: false,
         });
 
         if (!pagosValidados.ok) {
@@ -219,7 +219,9 @@ export async function POST({ request }) {
             }
 
             const estado = tipoPago === 'credito' ? 'pendiente' : 'completado';
-            const totalBs = +(totalCalculado * (Number(tasas.bs) || 0)).toFixed(4);
+            const totalBs = esNotaEntrega
+                ? +(totalCalculado * (Number(tasas.tasa_divisas) || 0)).toFixed(4)
+                : +(totalCalculado * (Number(tasas.bs) || 0)).toFixed(4);
 
             const ventaResult = await executeInTx(
                 tx,
