@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { verificarToken } from '@/utils/auth';
 import { ensureFiscalSchema } from '@/utils/ensureFiscalSchema.js';
+import { etiquetaPago } from '@/utils/helpers/metodosPago.js';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
@@ -46,6 +47,7 @@ export async function GET({ request }) {
             sql: `
                 SELECT
                     v.tipo_documento,
+                    v.tipo_pago,
                     dv.producto_id,
                     dv.codigo_producto,
                     dv.nombre_producto,
@@ -57,26 +59,103 @@ export async function GET({ request }) {
                     c.nombre AS categoria_nombre
                 FROM detalle_venta dv
                 JOIN ventas v ON v.id = dv.id_venta
+                LEFT JOIN creditos cr ON cr.id_venta = v.id
                 LEFT JOIN productos p ON p.id = dv.producto_id
                 LEFT JOIN categorias c ON c.id = p.categoria_id
-                WHERE v.fecha BETWEEN ? AND ?
-                  AND LOWER(v.estado) NOT IN ('anulado', 'anulada', 'cancelado', 'devuelto')
+                WHERE LOWER(v.estado) NOT IN ('anulado', 'anulada', 'cancelado', 'devuelto')
                   AND v.tipo_pago != 'pendiente de seleccion'
+                  AND (
+                      (LOWER(v.tipo_pago) != 'credito' AND v.fecha BETWEEN ? AND ?)
+                      OR (
+                          LOWER(v.tipo_pago) = 'credito'
+                          AND (cr.saldo_pendiente <= 0.01 OR LOWER(v.estado) IN ('completado', 'pagado'))
+                          AND (
+                              SELECT MAX(ac.fecha)
+                              FROM abonos_credito ac
+                              WHERE ac.id_credito = cr.id
+                          ) BETWEEN ? AND ?
+                      )
+                  )
                 ORDER BY COALESCE(c.nombre, 'ZZZ') ASC, dv.nombre_producto ASC
+            `,
+            args: [fechaInicio, fechaFin, fechaInicio, fechaFin],
+        });
+
+        const abonosRes = await db.execute({
+            sql: `
+                SELECT
+                    a.id,
+                    a.id_credito,
+                    a.fecha,
+                    a.monto,
+                    a.moneda,
+                    a.metodo,
+                    a.monto_recibido,
+                    cr.saldo_pendiente,
+                    v.id AS id_venta,
+                    v.tipo_documento,
+                    v.nro_factura,
+                    v.nro_nota_entrega,
+                    v.estado AS estado_venta,
+                    cl.nombre AS cliente,
+                    (
+                        SELECT MAX(ac2.id)
+                        FROM abonos_credito ac2
+                        WHERE ac2.id_credito = a.id_credito
+                    ) AS ultimo_abono_id
+                FROM abonos_credito a
+                JOIN creditos cr ON cr.id = a.id_credito
+                JOIN ventas v ON v.id = cr.id_venta
+                JOIN clientes cl ON cl.id = v.cliente_id
+                WHERE a.fecha BETWEEN ? AND ?
+                  AND LOWER(v.estado) NOT IN ('anulado', 'anulada', 'cancelado', 'devuelto')
+                ORDER BY a.fecha ASC, a.id ASC
             `,
             args: [fechaInicio, fechaFin],
         });
+
+        let totalAbonosUsd = 0;
+        const abonos = (abonosRes.rows || []).map((a) => {
+            const esNota = a.tipo_documento === 'nota_entrega';
+            const documento = esNota
+                ? `NE-${String(a.nro_nota_entrega || 1).padStart(6, '0')}`
+                : `#${String(a.nro_factura || 1).padStart(6, '0')}`;
+            const montoUsd = +(Number(a.monto) || 0).toFixed(4);
+            const montoRecibido = +(Number(a.monto_recibido) || montoUsd).toFixed(4);
+            const saldoRestante = Math.max(0, +(Number(a.saldo_pendiente) || 0).toFixed(4));
+            const esAbonoFinal = (saldoRestante <= 0.01 || ['completado', 'pagado'].includes(String(a.estado_venta || '').toLowerCase()))
+                && Number(a.id) === Number(a.ultimo_abono_id);
+
+            totalAbonosUsd += montoUsd;
+
+            return {
+                id: a.id,
+                fecha: a.fecha,
+                documento,
+                cliente: a.cliente || 'Consumidor final',
+                moneda: a.moneda || 'USD',
+                metodo: a.metodo || '',
+                etiqueta_metodo: etiquetaPago(a.moneda || 'USD', a.metodo),
+                monto_recibido: montoRecibido,
+                monto_usd: montoUsd,
+                saldo_restante: saldoRestante,
+                es_abono_final: esAbonoFinal,
+            };
+        });
+        totalAbonosUsd = +totalAbonosUsd.toFixed(4);
 
         const categoriasMap = new Map();
 
         let totalUnidades = 0;
         let totalVendidoUsd = 0;
+        let totalContadoUsd = 0;
         let totalCostoUsd = 0;
 
         for (const row of detallesRes.rows || []) {
             const catId = row.categoria_id ? String(row.categoria_id) : '__sin_categoria__';
             const catNombre = row.categoria_nombre ? String(row.categoria_nombre) : 'Sin categoría';
             const esNota = row.tipo_documento === 'nota_entrega';
+            const esCredito = String(row.tipo_pago || '').toLowerCase() === 'credito';
 
             const cantidad = Number(row.cantidad) || 0;
             const costoUnit = Number(row.costo_producto) || 0;
@@ -90,6 +169,9 @@ export async function GET({ request }) {
 
             totalUnidades += cantidad;
             totalVendidoUsd += ventaLinea;
+            if (!esCredito) {
+                totalContadoUsd += ventaLinea;
+            }
             totalCostoUsd += costoLinea;
 
             if (!categoriasMap.has(catId)) {
@@ -166,7 +248,9 @@ export async function GET({ request }) {
 
         const totalGananciaUsd = +(totalVendidoUsd - totalCostoUsd).toFixed(4);
         const totalVendidoFixed = +totalVendidoUsd.toFixed(4);
+        const totalContadoFixed = +totalContadoUsd.toFixed(4);
         const totalCostoFixed = +totalCostoUsd.toFixed(4);
+        const totalCajaUsd = +(totalContadoFixed + totalAbonosUsd).toFixed(4);
 
         return new Response(
             JSON.stringify({
@@ -177,6 +261,13 @@ export async function GET({ request }) {
                 resumen: {
                     total_categorias: categorias.length,
                     total_unidades: +totalUnidades.toFixed(4),
+                    cantidad_abonos: abonos.length,
+                    total_contado_usd: totalContadoFixed,
+                    total_contado_bs: +(totalContadoFixed * tasaDivisas).toFixed(4),
+                    total_abonos_usd: totalAbonosUsd,
+                    total_abonos_bs: +(totalAbonosUsd * tasaDivisas).toFixed(4),
+                    total_caja_usd: totalCajaUsd,
+                    total_caja_bs: +(totalCajaUsd * tasaDivisas).toFixed(4),
                     total_vendido_usd: totalVendidoFixed,
                     total_costo_usd: totalCostoFixed,
                     total_ganancia_usd: totalGananciaUsd,
@@ -185,6 +276,7 @@ export async function GET({ request }) {
                     total_ganancia_bs: +(totalGananciaUsd * tasaDivisas).toFixed(4),
                 },
                 categorias,
+                abonos,
             }),
             { status: 200, headers: jsonHeaders }
         );

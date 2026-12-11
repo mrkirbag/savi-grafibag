@@ -88,7 +88,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
             </div>
 
             <div class="btn-add_container" id="cierreDiarioContainer" style="background: linear-gradient(135deg, #0f766e, #0d9488);">
-                <a class="btn-add" id="btnCierreDiario">Cierre Diario (Ganancias)</a>
+                <a class="btn-add" id="btnCierreDiario">Cierre Diario</a>
             </div>
         </div>
 
@@ -1215,16 +1215,67 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
             .replace(/"/g, '&quot;');
     }
 
-    function generarHtmlCierreDiario(resumen: any, ventas: any[], paraImpresion = false) {
+    function generarHtmlCierreDiario(resumen: any, ventas: any[], abonos: any[] = [], paraImpresion = false) {
         const fechaFmt = formatearFecha(resumen.fecha);
         const ganColor = Number(resumen.ganancia_real_general) >= 0 ? '#047857' : '#b91c1c';
         const tasaBcv = Number(resumen.tasa_bcv) || 0;
 
+        const bloqueAbonos = abonos.length === 0
+            ? ''
+            : `
+                <div class="cierre-venta-card" style="border:1px solid #bfdbfe; border-radius:10px; margin-bottom:1.1rem; overflow:hidden; page-break-inside:avoid;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; background:#eff6ff; padding:0.65rem 0.9rem; border-bottom:1px solid #bfdbfe; font-size:0.86rem;">
+                        <div>
+                            <strong style="color:#1e3a8a;">Abonos de Crédito Recibidos</strong>
+                            <span style="margin-left:8px; font-size:0.74rem; padding:2px 7px; border-radius:99px; background:#dbeafe; color:#1d4ed8; font-weight:700;">${abonos.length} abono(s) · Solo ingreso a caja</span>
+                        </div>
+                        <div style="font-size:0.86rem; color:#1e3a8a;">
+                            Total Abonos: <strong>$${formatearDecimal(Number(resumen.total_abonos_usd || 0), 2, 4)}</strong>
+                            ${tasaBcv > 0 ? `<span style="color:#64748b; font-size:0.78rem;"> (${formatearDecimal(Number(resumen.total_abonos_bs || 0), 2, 4)} Bs)</span>` : ''}
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin:0;">
+                            <thead>
+                                <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1; color:#475569;">
+                                    <th style="text-align:left; padding:5px 7px;">Documento</th>
+                                    <th style="text-align:left; padding:5px 7px;">Cliente</th>
+                                    <th style="text-align:left; padding:5px 7px;">Método de Pago</th>
+                                    <th style="text-align:left; padding:5px 7px;">Estado</th>
+                                    <th style="text-align:right; padding:5px 7px;">Monto Recibido</th>
+                                    <th style="text-align:right; padding:5px 7px;">Equivalente USD</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${abonos.map((a: any) => `
+                                    <tr>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0; font-family:monospace; font-weight:600;">${escCierre(a.documento)}</td>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0;">${escCierre(String(a.cliente || '').toUpperCase())}</td>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0;">${escCierre(a.etiqueta_metodo || a.metodo || '')}</td>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0;">
+                                            ${a.es_abono_final
+                                                ? '<span style="font-size:0.74rem; padding:2px 7px; border-radius:99px; background:#dcfce7; color:#15803d; font-weight:700;">Abono final (Liquidado)</span>'
+                                                : `<span style="font-size:0.74rem; padding:2px 7px; border-radius:99px; background:#fef3c7; color:#b45309; font-weight:700;">Abono parcial · Resta $${formatearDecimal(Number(a.saldo_restante || 0), 2, 4)}</span>`
+                                            }
+                                        </td>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0; text-align:right;">${formatearDecimal(Number(a.monto_recibido || 0), 2, 4)} ${escCierre(a.moneda || 'USD')}</td>
+                                        <td style="padding:5px 7px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700; color:#1e3a8a;">$${formatearDecimal(Number(a.monto_usd || 0), 2, 4)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
         const bloquesVentas = ventas.length === 0
-            ? '<p style="text-align:center; padding:1.5rem; color:#64748b;">No hay ventas registradas para esta fecha.</p>'
+            ? `<p style="text-align:center; padding:1.5rem; color:#64748b;">${abonos.length > 0 ? 'No hay ventas de contado ni créditos liquidados en esta fecha (solo abonos).' : 'No hay ventas ni abonos registrados para esta fecha.'}</p>`
             : ventas.map((v: any) => {
                 const vGanColor = Number(v.ganancia_real) >= 0 ? '#047857' : '#b91c1c';
                 const tipoDocTxt = v.tipo_documento === 'nota_entrega' ? 'Nota Entrega' : 'Factura BCV';
+                const abonoFinalBadge = v.liquidada_con_abono_final
+                    ? `<span style="margin-left:6px; font-size:0.74rem; padding:2px 7px; border-radius:99px; background:#dcfce7; color:#15803d; font-weight:700;">Crédito liquidado${v.abono_final ? ` · Abono final: $${formatearDecimal(Number(v.abono_final.monto_usd || 0), 2, 4)}` : ''}</span>`
+                    : '';
                 const filasItems = (v.items || []).map((it: any) => {
                     const iGanColor = Number(it.ganancia) >= 0 ? '#047857' : '#b91c1c';
                     return `
@@ -1249,6 +1300,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                                 <span style="margin-left:6px; font-size:0.74rem; padding:2px 7px; border-radius:99px; background:#e2e8f0; font-weight:700;">${tipoDocTxt}</span>
                                 <span style="margin-left:8px; color:#334155;">${escCierre(String(v.cliente || '').toUpperCase())}</span>
                                 <span style="margin-left:6px; color:#64748b; font-size:0.78rem;">(${escCierre(String(v.tipo_pago || '').toUpperCase())})</span>
+                                ${abonoFinalBadge}
                             </div>
                             <div style="display:flex; gap:1rem; align-items:center; font-size:0.84rem;">
                                 <span>Costo: <strong>$${formatearDecimal(Number(v.costo_total), 2, 4)}</strong></span>
@@ -1284,11 +1336,16 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     <p style="margin:0 0 1rem; text-align:center; color:#475569;">Fecha: <strong>${fechaFmt}</strong>${tasaBcv > 0 ? ` · Tasa BCV: ${formatearDecimal(tasaBcv, 2, 4)} Bs` : ''}</p>
                 ` : ''}
 
-                <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:0.75rem; margin-bottom:1.1rem;">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:0.75rem; margin-bottom:1.1rem;">
+                    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:0.75rem;">
+                        <div style="font-size:0.72rem; text-transform:uppercase; color:#1e3a8a; font-weight:700;">Total en Caja del Día</div>
+                        <div style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin-top:2px;">$${formatearDecimal(Number(resumen.total_caja_usd || 0), 2, 4)}</div>
+                        <div style="font-size:0.74rem; color:#475569;">Contado: $${formatearDecimal(Number(resumen.total_contado_usd || 0), 2, 4)} · Abonos: $${formatearDecimal(Number(resumen.total_abonos_usd || 0), 2, 4)}</div>
+                    </div>
                     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.75rem;">
-                        <div style="font-size:0.72rem; text-transform:uppercase; color:#64748b; font-weight:700;">Ventas del Día</div>
-                        <div style="font-size:1.2rem; font-weight:800; color:#0f172a; margin-top:2px;">${resumen.cantidad_ventas}</div>
-                        <div style="font-size:0.76rem; color:#64748b;">${resumen.total_unidades} unidad(es)</div>
+                        <div style="font-size:0.72rem; text-transform:uppercase; color:#64748b; font-weight:700;">Ventas y Abonos</div>
+                        <div style="font-size:1.2rem; font-weight:800; color:#0f172a; margin-top:2px;">${resumen.cantidad_ventas} venta(s)</div>
+                        <div style="font-size:0.76rem; color:#64748b;">${resumen.total_unidades} und. · ${resumen.cantidad_abonos || 0} abono(s)</div>
                     </div>
                     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.75rem;">
                         <div style="font-size:0.72rem; text-transform:uppercase; color:#64748b; font-weight:700;">Costo Total</div>
@@ -1296,7 +1353,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                         ${tasaBcv > 0 ? `<div style="font-size:0.76rem; color:#64748b;">${formatearDecimal(Number(resumen.costo_total_bs), 2, 4)} Bs</div>` : ''}
                     </div>
                     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.75rem;">
-                        <div style="font-size:0.72rem; text-transform:uppercase; color:#64748b; font-weight:700;">Valor de Venta Total</div>
+                        <div style="font-size:0.72rem; text-transform:uppercase; color:#64748b; font-weight:700;">Valor Venta (Contado + Liq.)</div>
                         <div style="font-size:1.2rem; font-weight:800; color:#5a0000; margin-top:2px;">$${formatearDecimal(Number(resumen.venta_total_general), 2, 4)}</div>
                         ${tasaBcv > 0 ? `<div style="font-size:0.76rem; color:#64748b;">${formatearDecimal(Number(resumen.venta_total_bs), 2, 4)} Bs</div>` : ''}
                     </div>
@@ -1307,6 +1364,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     </div>
                 </div>
 
+                ${bloqueAbonos}
                 ${bloquesVentas}
             </div>
         `;
@@ -1327,7 +1385,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 return;
             }
 
-            const { resumen, ventas } = data;
+            const { resumen, ventas, abonos = [] } = data;
             const fechaFmt = formatearFecha(resumen.fecha);
 
             modalCaja.innerHTML = `
@@ -1340,7 +1398,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 </div>
 
                 <div style="max-height:66vh; overflow-y:auto; padding-right:0.25rem;">
-                    ${generarHtmlCierreDiario(resumen, ventas, false)}
+                    ${generarHtmlCierreDiario(resumen, ventas, abonos, false)}
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:0.65rem; flex-wrap:wrap; margin-top:1rem; padding-top:0.85rem; border-top:1px solid #e2e8f0;">
@@ -1363,24 +1421,24 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                         @page { size: letter; margin: 12mm; }
                         .cierre-venta-card { break-inside: avoid; }
                     `,
-                    contenido: generarHtmlCierreDiario(resumen, ventas, true),
+                    contenido: generarHtmlCierreDiario(resumen, ventas, abonos, true),
                 });
             });
 
             document.getElementById('btnExcelCierreDiario')?.addEventListener('click', async () => {
-                if (!ventas || ventas.length === 0) {
-                    mostrarError('No hay ventas para exportar en esta fecha.');
+                if ((!ventas || ventas.length === 0) && (!abonos || abonos.length === 0)) {
+                    mostrarError('No hay ventas ni abonos para exportar en esta fecha.');
                     return;
                 }
 
-                const filasResumen = ventas.map((v: any) => ({
+                const filasResumen = (ventas || []).map((v: any) => ({
                     Fecha: v.fecha,
                     Documento: v.documento,
                     Modalidad: v.tipo_documento === 'nota_entrega' ? 'NOTA ENTREGA' : 'FACTURA BCV',
                     Cliente: String(v.cliente || '').toUpperCase(),
                     Cedula_RIF: v.cedula_cliente || '',
                     Tipo_Pago: String(v.tipo_pago || '').toUpperCase(),
-                    Estado: String(v.estado || '').toUpperCase(),
+                    Estado: v.liquidada_con_abono_final ? 'CREDITO LIQUIDADO (ABONO FINAL)' : String(v.estado || '').toUpperCase(),
                     Costo_Total_USD: Number(v.costo_total || 0),
                     Valor_Venta_USD: Number(v.venta_total || 0),
                     Ganancia_Real_USD: Number(v.ganancia_real || 0),
@@ -1390,9 +1448,9 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     Fecha: resumen.fecha,
                     Documento: 'TOTAL GENERAL',
                     Modalidad: '',
-                    Cliente: `${resumen.cantidad_ventas} venta(s)`,
+                    Cliente: `${resumen.cantidad_ventas} venta(s) · ${resumen.cantidad_abonos || 0} abono(s)`,
                     Cedula_RIF: '',
-                    Tipo_Pago: '',
+                    Tipo_Pago: `CAJA: $${Number(resumen.total_caja_usd || 0).toFixed(2)}`,
                     Estado: '',
                     Costo_Total_USD: Number(resumen.costo_total_general || 0),
                     Valor_Venta_USD: Number(resumen.venta_total_general || 0),
@@ -1400,7 +1458,7 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 });
 
                 const filasProductos: any[] = [];
-                for (const v of ventas) {
+                for (const v of ventas || []) {
                     for (const it of v.items || []) {
                         filasProductos.push({
                             Documento: v.documento,
@@ -1417,12 +1475,25 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                     }
                 }
 
+                const filasAbonos = (abonos || []).map((a: any) => ({
+                    Fecha: a.fecha,
+                    Documento: a.documento,
+                    Cliente: String(a.cliente || '').toUpperCase(),
+                    Metodo_Pago: a.etiqueta_metodo || a.metodo || '',
+                    Moneda: a.moneda || 'USD',
+                    Monto_Recibido: Number(a.monto_recibido || 0),
+                    Monto_USD: Number(a.monto_usd || 0),
+                    Tipo: a.es_abono_final ? 'ABONO FINAL (LIQUIDADO)' : 'ABONO PARCIAL',
+                    Saldo_Restante_USD: Number(a.saldo_restante || 0),
+                }));
+
                 try {
                     await descargarExcel({
                         nombreArchivo: `cierre_diario_${resumen.fecha}`,
                         hojas: [
-                            { nombre: 'Resumen por Venta', filas: filasResumen },
-                            { nombre: 'Detalle por Producto', filas: filasProductos },
+                            ...(filasResumen.length > 0 ? [{ nombre: 'Resumen por Venta', filas: filasResumen }] : []),
+                            ...(filasProductos.length > 0 ? [{ nombre: 'Detalle por Producto', filas: filasProductos }] : []),
+                            ...(filasAbonos.length > 0 ? [{ nombre: 'Abonos del Día', filas: filasAbonos }] : []),
                         ],
                     });
                 } catch (e: any) {

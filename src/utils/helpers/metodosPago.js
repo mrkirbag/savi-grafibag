@@ -23,10 +23,16 @@ export const METODOS_POR_MONEDA = Object.freeze({
         { id: 'nota_credito', etiqueta: 'Nota de crédito' },
     ]),
     BS: Object.freeze([
-        { id: 'transferencia', etiqueta: 'Transferencia' },
+        { id: 'transferencia_banco_venezuela', etiqueta: 'Transferencia Banco Venezuela' },
+        { id: 'transferencia_banco_banesco', etiqueta: 'Transferencia Banco Banesco' },
+        { id: 'transferencia_banco_provincial', etiqueta: 'Transferencia Banco Provincial' },
         { id: 'pago_movil', etiqueta: 'Pago móvil' },
         { id: 'punto_venta', etiqueta: 'Punto de venta' },
     ]),
+});
+
+const ETIQUETAS_LEGADO = Object.freeze({
+    transferencia: 'Transferencia',
 });
 
 /** @returns {OpcionPago[]} */
@@ -36,7 +42,7 @@ export function metodosDeMoneda(moneda) {
 
 export function etiquetaMetodo(moneda, metodo) {
     const hallado = metodosDeMoneda(moneda).find((item) => item.id === metodo);
-    return hallado?.etiqueta || String(metodo || '');
+    return hallado?.etiqueta || ETIQUETAS_LEGADO[metodo] || String(metodo || '');
 }
 
 export function etiquetaPago(moneda, metodo) {

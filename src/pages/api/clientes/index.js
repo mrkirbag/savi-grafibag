@@ -116,17 +116,19 @@ export async function GET({ request }) {
         );
         const offset = (page - 1) * limit;
 
-        const esDocumento = /^[A-Za-z0-9-]+$/.test(search.trim()) && /\d/.test(search.trim());
+        const searchTrim = search.trim();
+        const esDocumento = /^[A-Za-z0-9-]+$/.test(searchTrim) && /\d/.test(searchTrim);
+        const docNormalizado = `%${searchTrim.toUpperCase().replace(/[.\s-]/g, '')}%`;
 
-        const query = search
+        const query = searchTrim
         ? esDocumento
             ? {
-                sql: `SELECT * FROM clientes WHERE REPLACE(REPLACE(REPLACE(UPPER(cedula), '-', ''), ' ', ''), '.', '') LIKE ? AND ${CLIENTE_ACTIVO} ORDER BY nombre COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
-                args: [`%${search.trim().toUpperCase().replace(/[.\s-]/g, '')}%`, limit, offset],
+                sql: `SELECT * FROM clientes WHERE (REPLACE(REPLACE(REPLACE(UPPER(cedula), '-', ''), ' ', ''), '.', '') LIKE ? OR nombre LIKE ? OR telefono LIKE ?) AND ${CLIENTE_ACTIVO} ORDER BY nombre COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
+                args: [docNormalizado, `%${searchTrim}%`, `%${searchTrim}%`, limit, offset],
             }
             : {
                 sql: `SELECT * FROM clientes WHERE (nombre LIKE ? OR telefono LIKE ? OR cedula LIKE ?) AND ${CLIENTE_ACTIVO} ORDER BY nombre COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
-                args: [`%${search.trim()}%`, `%${search.trim()}%`, `%${search.trim()}%`, limit, offset],
+                args: [`%${searchTrim}%`, `%${searchTrim}%`, `%${searchTrim}%`, limit, offset],
             }
         : {
             sql: `SELECT * FROM clientes WHERE ${CLIENTE_ACTIVO} ORDER BY nombre COLLATE NOCASE ASC LIMIT ? OFFSET ?`,

@@ -243,7 +243,7 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             </div>
 
             <form class="checkout-form" onsubmit="return false;">
-                <div class="form-field">
+                <div class="form-field" style="position: relative;">
                     <label for="busquedaClientes">Buscar cliente</label>
                     <input
                         type="text"
@@ -251,6 +251,10 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                         placeholder="Nombre, cédula o RIF"
                         autocomplete="off"
                     />
+                    <div
+                        id="listaResultadosClientes"
+                        style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 40; max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14); margin-top: 4px;"
+                    ></div>
                 </div>
 
                 <div class="form-field select-container password-container">
@@ -960,17 +964,18 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
 
         if (esNota) {
             const calcDiv = convertirPrecioDivisas(valorPrecio, tasas);
-            precioReferencia.textContent = `Nota de Entrega (Sin IVA): ${formatearMoneda(calcDiv.usd, "USD")}${calcDiv.bs > 0 ? ` · ${formatearMoneda(calcDiv.bs, "BS")}` : ""}`;
+            const partes = [
+                `Nota de Entrega (Sin IVA): ${formatearMoneda(calcDiv.usd, "USD")}`,
+            ];
+            if (calcDiv.bs > 0) partes.push(formatearMoneda(calcDiv.bs, "BS"));
+            if (calcDiv.bcv > 0) partes.push(`Ref. BCV: ${formatearMoneda(calcDiv.bcv, "USD")}`);
+            precioReferencia.textContent = partes.join(" · ");
             return;
         }
 
         const exento = Boolean(Number(productoActualEnFormulario?.exento_iva));
         const calcBcv = convertirPrecioBcv(valorPrecio, tasas, { exento });
-        const precioDiv =
-            Number(productoActualEnFormulario?.precio_divisas) > 0
-                ? Number(productoActualEnFormulario.precio_divisas)
-                : valorPrecio;
-        const calcDiv = convertirPrecioDivisas(precioDiv, tasas);
+        const calcDiv = convertirPrecioDivisas(valorPrecio, tasas);
 
         const textoIva = exento
             ? "Exento IVA"
@@ -1069,6 +1074,9 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
     const busquedaClientes = document.getElementById(
         "busquedaClientes",
     ) as HTMLInputElement;
+    const listaResultadosClientes = document.getElementById(
+        "listaResultadosClientes",
+    ) as HTMLDivElement;
     const moduloAgregarCliente = document.getElementById(
         "moduloAgregarClienteNuevo",
     ) as HTMLDivElement;
@@ -1106,10 +1114,49 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
         ];
     }
 
-    function renderOpcionesClientes(clientes: Cliente[]) {
-        const lista = clientesParaSelect(clientes);
-        const seleccionado =
-            idCliente(clienteDeLaVenta?.id) || idCliente(selectClientes.value);
+    function renderListaResultadosClientes(clientes: Cliente[], filtro: string) {
+        if (!listaResultadosClientes) return;
+        if (!filtro) {
+            listaResultadosClientes.style.display = "none";
+            listaResultadosClientes.innerHTML = "";
+            return;
+        }
+
+        listaResultadosClientes.innerHTML = "";
+        if (clientes.length === 0) {
+            const vacio = document.createElement("div");
+            vacio.textContent = "Sin coincidencias";
+            vacio.style.cssText = "padding: 0.65rem 0.85rem; color: #64748b; font-size: 0.86rem;";
+            listaResultadosClientes.appendChild(vacio);
+            listaResultadosClientes.style.display = "block";
+            return;
+        }
+
+        clientes.forEach((cliente) => {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.textContent = textoOpcionCliente(cliente);
+            item.style.cssText = "display: block; width: 100%; text-align: left; padding: 0.6rem 0.85rem; border: none; border-bottom: 1px solid #f1f5f9; background: #fff; color: #0f172a; font-size: 0.88rem; cursor: pointer;";
+            item.addEventListener("mouseenter", () => {
+                item.style.background = "#f8fafc";
+            });
+            item.addEventListener("mouseleave", () => {
+                item.style.background = "#fff";
+            });
+            item.addEventListener("click", () => {
+                seleccionarClienteEnVenta(cliente);
+                listaResultadosClientes.style.display = "none";
+            });
+            listaResultadosClientes.appendChild(item);
+        });
+        listaResultadosClientes.style.display = "block";
+    }
+
+    function renderOpcionesClientes(clientes: Cliente[], autoSeleccionar = false) {
+        const lista = autoSeleccionar ? clientes : clientesParaSelect(clientes);
+        const seleccionado = autoSeleccionar
+            ? ""
+            : (idCliente(clienteDeLaVenta?.id) || idCliente(selectClientes.value));
         selectClientes.innerHTML = "";
 
         const defaultOption = document.createElement("option");
@@ -1136,6 +1183,12 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             selectClientes.appendChild(option);
         });
 
+        if (autoSeleccionar && lista[0]) {
+            selectClientes.value = idCliente(lista[0].id);
+            selectClientes.dispatchEvent(new Event("change"));
+            return;
+        }
+
         if (
             seleccionado &&
             lista.some((cliente) => idCliente(cliente.id) === seleccionado)
@@ -1157,7 +1210,8 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             const data = await response.json();
             if (seq !== cargaClientesSeq) return;
             clientesListados = Array.isArray(data) ? data : [];
-            renderOpcionesClientes(clientesListados);
+            renderOpcionesClientes(clientesListados, Boolean(filtro));
+            renderListaResultadosClientes(clientesListados, filtro);
         } catch (error) {
             if (seq !== cargaClientesSeq) return;
             console.error("Error al cargar los clientes:", error);
@@ -1542,20 +1596,13 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 return;
             }
 
-            const pBcvCatalogo =
-                Number(producto.precio_bcv ?? producto.venta) ||
-                precioIngresado;
-            const pDivCatalogo =
-                Number(producto.precio_divisas) > 0
-                    ? Number(producto.precio_divisas)
-                    : pBcvCatalogo;
+            const tasasActuales = await obtenerTasas();
+            const calcDivIngresado = convertirPrecioDivisas(precioIngresado, tasasActuales);
 
             const precioUnitarioBcv = esNota
-                ? +formatearDecimal(pBcvCatalogo, 2, 4)
+                ? +formatearDecimal(calcDivIngresado.bcv > 0 ? calcDivIngresado.bcv : precioIngresado, 2, 4)
                 : +formatearDecimal(precioIngresado, 2, 4);
-            const precioUnitarioDivisas = esNota
-                ? +formatearDecimal(precioIngresado, 2, 4)
-                : +formatearDecimal(pDivCatalogo, 2, 4);
+            const precioUnitarioDivisas = +formatearDecimal(precioIngresado, 2, 4);
             const exentoIva = Number(producto.exento_iva) ? 1 : 0;
 
             productoSelect.value = "";
@@ -2033,6 +2080,27 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
         busquedaClientesTimer = setTimeout(() => {
             cargarClientes(busquedaClientes.value.trim());
         }, 250);
+    });
+
+    busquedaClientes.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            if (clientesListados.length > 0 && busquedaClientes.value.trim()) {
+                seleccionarClienteEnVenta(clientesListados[0]);
+                if (listaResultadosClientes) listaResultadosClientes.style.display = "none";
+            }
+        }
+    });
+
+    document.addEventListener("click", (e) => {
+        const target = e.target as Node;
+        if (
+            listaResultadosClientes &&
+            !listaResultadosClientes.contains(target) &&
+            target !== busquedaClientes
+        ) {
+            listaResultadosClientes.style.display = "none";
+        }
     });
 
     btnAbrirMenuClienteNuevo.addEventListener("click", (e) => {

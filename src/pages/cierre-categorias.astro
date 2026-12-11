@@ -58,13 +58,18 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
     </div>
 
     <section class="cierre-resumen-grid" id="resumenGrid">
+        <article class="cierre-card" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(255, 255, 255, 0.95)); border-color: rgba(37, 99, 235, 0.25);">
+            <span class="cierre-card_label" style="color: #1e3a8a;">Total en Caja</span>
+            <strong id="resCajaUsd" class="cierre-card_val" style="color: #1e3a8a;">$0.00 USD</strong>
+            <small id="resCajaDetalle">Contado: $0.00 · Abonos: $0.00</small>
+        </article>
         <article class="cierre-card">
             <span class="cierre-card_label">Productos Vendidos</span>
             <strong id="resUnidades" class="cierre-card_val">0</strong>
             <small id="resCategoriasCount">0 categoría(s)</small>
         </article>
         <article class="cierre-card">
-            <span class="cierre-card_label">Monto Total Vendido</span>
+            <span class="cierre-card_label">Monto Vendido (Contado + Liq.)</span>
             <strong id="resVendidoUsd" class="cierre-card_val">$0.00 USD</strong>
             <small id="resVendidoBs">0.00 Bs</small>
         </article>
@@ -74,7 +79,7 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
             <small id="resCostoBs">0.00 Bs</small>
         </article>
         <article class="cierre-card cierre-card--highlight">
-            <span class="cierre-card_label">Ganancia del Día</span>
+            <span class="cierre-card_label">Ganancia del Período</span>
             <strong id="resGananciaUsd" class="cierre-card_val" style="color: #15803d;">$0.00 USD</strong>
             <small id="resGananciaBs">0.00 Bs</small>
         </article>
@@ -95,6 +100,29 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
             <tbody id="tbodyCierre"></tbody>
         </table>
     </div>
+
+    <section id="seccionAbonos" class="oculto" style="margin-top: 1.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+            <h2 style="margin:0; font-size:1.1rem; color:#1e3a8a;">Abonos de Crédito Recibidos (Solo ingreso a caja)</h2>
+            <span id="resAbonosResumen" style="font-size:0.9rem; font-weight:700; color:#1e3a8a;"></span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Documento</th>
+                        <th>Cliente</th>
+                        <th>Método de Pago</th>
+                        <th>Estado</th>
+                        <th>Monto Recibido</th>
+                        <th>Equivalente USD</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyAbonos"></tbody>
+            </table>
+        </div>
+    </section>
 
     <div id="mensaje"></div>
 
@@ -208,6 +236,8 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
             return ini === fin ? ini : `${ini} al ${fin}`;
         }
 
+        const resCajaUsd = document.getElementById("resCajaUsd") as HTMLElement;
+        const resCajaDetalle = document.getElementById("resCajaDetalle") as HTMLElement;
         const resUnidades = document.getElementById("resUnidades") as HTMLElement;
         const resCategoriasCount = document.getElementById("resCategoriasCount") as HTMLElement;
         const resVendidoUsd = document.getElementById("resVendidoUsd") as HTMLElement;
@@ -216,6 +246,9 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
         const resCostoBs = document.getElementById("resCostoBs") as HTMLElement;
         const resGananciaUsd = document.getElementById("resGananciaUsd") as HTMLElement;
         const resGananciaBs = document.getElementById("resGananciaBs") as HTMLElement;
+        const seccionAbonos = document.getElementById("seccionAbonos") as HTMLElement;
+        const resAbonosResumen = document.getElementById("resAbonosResumen") as HTMLElement;
+        const tbodyAbonos = document.getElementById("tbodyAbonos") as HTMLTableSectionElement;
 
         let ultimoCierre: any = null;
 
@@ -348,8 +381,10 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
                 const r = data.resumen || {};
                 const tasaDiv = Number(data.tasa_divisas) || 0;
 
+                resCajaUsd.textContent = `$${formatearDecimal(r.total_caja_usd || 0, 2, 4)} USD`;
+                resCajaDetalle.textContent = `Contado: $${formatearDecimal(r.total_contado_usd || 0, 2, 4)} · Abonos: $${formatearDecimal(r.total_abonos_usd || 0, 2, 4)}`;
                 resUnidades.textContent = formatearDecimal(r.total_unidades || 0, 0, 4);
-                resCategoriasCount.textContent = `${r.total_categorias || 0} categoría(s) con ventas`;
+                resCategoriasCount.textContent = `${r.total_categorias || 0} categoría(s) · ${r.cantidad_abonos || 0} abono(s)`;
                 resVendidoUsd.textContent = `$${formatearDecimal(r.total_vendido_usd || 0, 2, 4)} USD`;
                 resVendidoBs.textContent = tasaDiv > 0 ? `${formatearDecimal(r.total_vendido_bs || 0, 2, 4)} Bs` : "Sin tasa divisas";
                 resCostoUsd.textContent = `$${formatearDecimal(r.total_costo_usd || 0, 2, 4)} USD`;
@@ -357,12 +392,35 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
                 resGananciaUsd.textContent = `$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)} USD`;
                 resGananciaBs.textContent = tasaDiv > 0 ? `${formatearDecimal(r.total_ganancia_bs || 0, 2, 4)} Bs` : "Sin tasa divisas";
 
+                const abonos = Array.isArray(data.abonos) ? data.abonos : [];
+                tbodyAbonos.innerHTML = "";
+                if (abonos.length > 0) {
+                    seccionAbonos.classList.remove("oculto");
+                    resAbonosResumen.textContent = `${abonos.length} abono(s) · Total: $${formatearDecimal(r.total_abonos_usd || 0, 2, 4)} USD${tasaDiv > 0 ? ` (${formatearDecimal(r.total_abonos_bs || 0, 2, 4)} Bs)` : ""}`;
+                    abonos.forEach((a: any) => {
+                        const trA = document.createElement("tr");
+                        trA.innerHTML = `
+                            <td data-label="Fecha">${a.fecha}</td>
+                            <td data-label="Documento"><strong>${a.documento}</strong></td>
+                            <td data-label="Cliente">${String(a.cliente || "").toUpperCase()}</td>
+                            <td data-label="Método de Pago">${a.etiqueta_metodo || a.metodo || ""}</td>
+                            <td data-label="Estado">${a.es_abono_final ? '<span style="color:#15803d; font-weight:700;">Abono final (Liquidado)</span>' : `<span style="color:#b45309; font-weight:700;">Parcial · Resta $${formatearDecimal(a.saldo_restante || 0, 2, 4)}</span>`}</td>
+                            <td data-label="Monto Recibido">${formatearDecimal(a.monto_recibido || 0, 2, 4)} ${a.moneda || "USD"}</td>
+                            <td data-label="Equivalente USD"><strong style="color:#1e3a8a;">$${formatearDecimal(a.monto_usd || 0, 2, 4)} USD</strong></td>
+                        `;
+                        tbodyAbonos.appendChild(trA);
+                    });
+                } else {
+                    seccionAbonos.classList.add("oculto");
+                    resAbonosResumen.textContent = "";
+                }
+
                 const categorias = Array.isArray(data.categorias) ? data.categorias : [];
                 tbody.innerHTML = "";
 
                 if (categorias.length === 0) {
                     const tr = document.createElement("tr");
-                    tr.innerHTML = `<td colspan="6" style="text-align:center; padding:1.5rem; color:var(--text-muted);">No hay ventas registradas para el período ${textoPeriodo()}.</td>`;
+                    tr.innerHTML = `<td colspan="6" style="text-align:center; padding:1.5rem; color:var(--text-muted);">${abonos.length > 0 ? `No hay ventas de contado ni créditos liquidados para el período ${textoPeriodo()} (solo abonos).` : `No hay ventas registradas para el período ${textoPeriodo()}.`}</td>`;
                     tbody.appendChild(tr);
                     return;
                 }
@@ -411,24 +469,43 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
         }
 
         btnExportar?.addEventListener("click", () => {
-            if (!ultimoCierre || !Array.isArray(ultimoCierre.categorias) || ultimoCierre.categorias.length === 0) {
+            const tieneCategorias = Array.isArray(ultimoCierre?.categorias) && ultimoCierre.categorias.length > 0;
+            const tieneAbonos = Array.isArray(ultimoCierre?.abonos) && ultimoCierre.abonos.length > 0;
+            if (!ultimoCierre || (!tieneCategorias && !tieneAbonos)) {
                 mostrarError("No hay datos para exportar en la fecha seleccionada");
                 return;
             }
-            const rows = ultimoCierre.categorias.map((c: any) => ({
-                Categoria: c.categoria_nombre,
-                Cantidad_Vendida: c.cantidad_productos,
-                Total_Vendido_USD: c.total_vendido_usd,
-                Total_Vendido_Bs: c.total_vendido_bs,
-                Costo_Productos_USD: c.total_costo_usd,
-                Costo_Productos_Bs: c.total_costo_bs,
-                Ganancia_USD: c.ganancia_usd,
-                Ganancia_Bs: c.ganancia_bs,
-                Margen_Porcentaje: c.margen_porcentaje,
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Cierre_Categorias");
+            if (tieneCategorias) {
+                const rows = ultimoCierre.categorias.map((c: any) => ({
+                    Categoria: c.categoria_nombre,
+                    Cantidad_Vendida: c.cantidad_productos,
+                    Total_Vendido_USD: c.total_vendido_usd,
+                    Total_Vendido_Bs: c.total_vendido_bs,
+                    Costo_Productos_USD: c.total_costo_usd,
+                    Costo_Productos_Bs: c.total_costo_bs,
+                    Ganancia_USD: c.ganancia_usd,
+                    Ganancia_Bs: c.ganancia_bs,
+                    Margen_Porcentaje: c.margen_porcentaje,
+                }));
+                const ws = XLSX.utils.json_to_sheet(rows);
+                XLSX.utils.book_append_sheet(wb, ws, "Cierre_Categorias");
+            }
+            if (tieneAbonos) {
+                const rowsAbonos = ultimoCierre.abonos.map((a: any) => ({
+                    Fecha: a.fecha,
+                    Documento: a.documento,
+                    Cliente: String(a.cliente || "").toUpperCase(),
+                    Metodo_Pago: a.etiqueta_metodo || a.metodo || "",
+                    Moneda: a.moneda || "USD",
+                    Monto_Recibido: a.monto_recibido,
+                    Monto_USD: a.monto_usd,
+                    Tipo: a.es_abono_final ? "ABONO FINAL (LIQUIDADO)" : "ABONO PARCIAL",
+                    Saldo_Restante_USD: a.saldo_restante,
+                }));
+                const wsAbonos = XLSX.utils.json_to_sheet(rowsAbonos);
+                XLSX.utils.book_append_sheet(wb, wsAbonos, "Abonos_Credito");
+            }
             const nombreArchivo = fechaInicioInput.value === fechaFinInput.value
                 ? `cierre-categorias-${fechaInicioInput.value}.xlsx`
                 : `cierre-categorias-${fechaInicioInput.value}_al_${fechaFinInput.value}.xlsx`;
@@ -436,20 +513,33 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
         });
 
         btnImprimir?.addEventListener("click", () => {
-            if (!ultimoCierre || !Array.isArray(ultimoCierre.categorias) || ultimoCierre.categorias.length === 0) {
+            const tieneCategorias = Array.isArray(ultimoCierre?.categorias) && ultimoCierre.categorias.length > 0;
+            const tieneAbonos = Array.isArray(ultimoCierre?.abonos) && ultimoCierre.abonos.length > 0;
+            if (!ultimoCierre || (!tieneCategorias && !tieneAbonos)) {
                 mostrarError("No hay datos para imprimir en la fecha seleccionada");
                 return;
             }
 
             const r = ultimoCierre.resumen || {};
             const tasaDiv = Number(ultimoCierre.tasa_divisas) || 0;
-            const filas = ultimoCierre.categorias.map((c: any) => `
+            const filas = (ultimoCierre.categorias || []).map((c: any) => `
                 <tr>
                     <td><strong>${String(c.categoria_nombre || "").toUpperCase()}</strong></td>
                     <td style="text-align:center;">${formatearDecimal(c.cantidad_productos, 0, 4)}</td>
                     <td style="text-align:right;">$${formatearDecimal(c.total_vendido_usd, 2, 4)}${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.total_vendido_bs, 2, 4)} Bs</small>` : ""}</td>
                     <td style="text-align:right;">$${formatearDecimal(c.total_costo_usd, 2, 4)}${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.total_costo_bs, 2, 4)} Bs</small>` : ""}</td>
                     <td style="text-align:right;"><strong>$${formatearDecimal(c.ganancia_usd, 2, 4)}</strong> (${c.margen_porcentaje}%)${tasaDiv > 0 ? `<br/><small>${formatearDecimal(c.ganancia_bs, 2, 4)} Bs</small>` : ""}</td>
+                </tr>
+            `).join("");
+            const filasAbonosPrint = (ultimoCierre.abonos || []).map((a: any) => `
+                <tr>
+                    <td>${a.fecha}</td>
+                    <td><strong>${a.documento}</strong></td>
+                    <td>${String(a.cliente || "").toUpperCase()}</td>
+                    <td>${a.etiqueta_metodo || a.metodo || ""}</td>
+                    <td>${a.es_abono_final ? "Abono final (Liquidado)" : `Parcial (Resta $${formatearDecimal(a.saldo_restante || 0, 2, 4)})`}</td>
+                    <td style="text-align:right;">${formatearDecimal(a.monto_recibido || 0, 2, 4)} ${a.moneda || "USD"}</td>
+                    <td style="text-align:right;"><strong>$${formatearDecimal(a.monto_usd || 0, 2, 4)}</strong></td>
                 </tr>
             `).join("");
 
@@ -500,7 +590,12 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
                         </div>
                     </div>
 
-                    <div class="resumen">
+                    <div class="resumen" style="grid-template-columns: repeat(5, 1fr);">
+                        <div class="card">
+                            <span>Total en Caja</span>
+                            <strong>$${formatearDecimal(r.total_caja_usd || 0, 2, 4)} USD</strong>
+                            <small>Cont: $${formatearDecimal(r.total_contado_usd || 0, 2, 4)} · Ab: $${formatearDecimal(r.total_abonos_usd || 0, 2, 4)}</small>
+                        </div>
                         <div class="card">
                             <span>Productos Vendidos</span>
                             <strong>${formatearDecimal(r.total_unidades || 0, 0, 4)}</strong>
@@ -517,12 +612,13 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
                             <small>${tasaDiv > 0 ? `${formatearDecimal(r.total_costo_bs || 0, 2, 4)} Bs` : ""}</small>
                         </div>
                         <div class="card">
-                            <span>Ganancia del Día</span>
+                            <span>Ganancia</span>
                             <strong>$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)} USD</strong>
                             <small>${tasaDiv > 0 ? `${formatearDecimal(r.total_ganancia_bs || 0, 2, 4)} Bs` : ""}</small>
                         </div>
                     </div>
 
+                    ${tieneCategorias ? `
                     <table>
                         <thead>
                             <tr>
@@ -543,7 +639,24 @@ const fechaHoy = `${ano}-${mes}-${dia}`;
                                 <td style="text-align:right;">$${formatearDecimal(r.total_ganancia_usd || 0, 2, 4)}</td>
                             </tr>
                         </tfoot>
-                    </table>
+                    </table>` : ""}
+
+                    ${tieneAbonos ? `
+                    <h2 style="margin:16px 0 6px; font-size:12px; color:#1e3a8a;">ABONOS DE CRÉDITO RECIBIDOS (${r.cantidad_abonos || 0} · Total: $${formatearDecimal(r.total_abonos_usd || 0, 2, 4)} USD)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Documento</th>
+                                <th>Cliente</th>
+                                <th>Método</th>
+                                <th>Estado</th>
+                                <th style="text-align:right;">Recibido</th>
+                                <th style="text-align:right;">Equiv. USD</th>
+                            </tr>
+                        </thead>
+                        <tbody>${filasAbonosPrint}</tbody>
+                    </table>` : ""}
                 </body>
                 </html>
             `);
