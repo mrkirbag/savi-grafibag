@@ -3,10 +3,15 @@ import empresa from '../data/empresa.json';
 import { verificarToken } from '../utils/auth.js';
 import { estiloTemaInline } from '../utils/tema';
 
-if (verificarToken(Astro.request)) {
+const systemPay = Astro.locals.systemPay;
+const estaSuspendido = Boolean(systemPay?.suspendido);
+
+if (!estaSuspendido && verificarToken(Astro.request)) {
     return Astro.redirect('/dashboard');
 }
 
+const mensajeSuspension =
+    systemPay?.mensaje || 'Sistema suspendido temporalmente. Contacte al administrador.';
 const temaStyle = estiloTemaInline();
 const titulo = empresa.nombre || 'Sistema de inventario';
 ---
@@ -70,7 +75,14 @@ const titulo = empresa.nombre || 'Sistema de inventario';
                         <p>Ingresa con tus credenciales para continuar al panel operativo.</p>
                     </div>
 
-                    <form id="loginForm" autocomplete="off" novalidate>
+                    {estaSuspendido && (
+                        <div class="suspension-alert" role="alert">
+                            <strong>Sistema suspendido</strong>
+                            <span>{mensajeSuspension}</span>
+                        </div>
+                    )}
+
+                    <form id="loginForm" data-suspendido={estaSuspendido ? 'true' : 'false'} autocomplete="off" novalidate>
                         <div class="field">
                             <label for="usuario">Usuario</label>
                             <div class="input-wrap">
@@ -86,6 +98,7 @@ const titulo = empresa.nombre || 'Sistema de inventario';
                                     autocorrect="off"
                                     autocapitalize="none"
                                     spellcheck="false"
+                                    disabled={estaSuspendido}
                                     required
                                 />
                             </div>
@@ -106,6 +119,7 @@ const titulo = empresa.nombre || 'Sistema de inventario';
                                     autocorrect="off"
                                     autocapitalize="none"
                                     spellcheck="false"
+                                    disabled={estaSuspendido}
                                     required
                                 />
                                 <button
@@ -131,8 +145,10 @@ const titulo = empresa.nombre || 'Sistema de inventario';
                         </div>
 
                         <div class="submit-row">
-                            <button type="submit" id="submitBtn">
-                                <span class="btn-label">Entrar al sistema</span>
+                            <button type="submit" id="submitBtn" disabled={estaSuspendido}>
+                                <span class="btn-label">
+                                    {estaSuspendido ? 'Acceso suspendido' : 'Entrar al sistema'}
+                                </span>
                                 <span class="btn-spinner" aria-hidden="true"></span>
                             </button>
                         </div>
@@ -165,6 +181,13 @@ const titulo = empresa.nombre || 'Sistema de inventario';
 
         form?.addEventListener('submit', async (e: Event) => {
             e.preventDefault();
+
+            if (form.dataset.suspendido === 'true') {
+                mostrarError('El sistema se encuentra suspendido. Contacta al administrador.', {
+                    titulo: 'Acceso suspendido',
+                });
+                return;
+            }
 
             const usuario = (document.getElementById('usuario') as HTMLInputElement).value.trim();
             const clave = claveInput.value;
@@ -880,5 +903,29 @@ const titulo = empresa.nombre || 'Sistema de inventario';
 
     .modal-action:hover {
         transform: translateY(-1px);
+    }
+
+    .suspension-alert {
+        display: grid;
+        gap: 0.25rem;
+        padding: 0.9rem 1rem;
+        border-radius: 14px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        font-size: 0.9rem;
+        line-height: 1.45;
+    }
+
+    .suspension-alert strong {
+        font-size: 0.85rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    #submitBtn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
     }
 </style>

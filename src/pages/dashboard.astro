@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import EmpresaInfo from '../components/EmpresaInfo.astro';
 import { verificarToken } from '../utils/auth.js';
+import { obtenerEstadoSystemPay } from '../utils/systemPay.js';
 
 const usuario = verificarToken(Astro.request);
 if (!usuario) {
@@ -17,6 +18,9 @@ const fechaHoy = new Intl.DateTimeFormat('es-VE', {
     month: 'long',
     timeZone: 'America/Caracas',
 }).format(new Date());
+const systemPay =
+    Astro.locals.systemPay || (await obtenerEstadoSystemPay().catch(() => null));
+const activoHasta = systemPay?.fechaFormateada || '';
 ---
 
 <Layout>
@@ -27,6 +31,11 @@ const fechaHoy = new Intl.DateTimeFormat('es-VE', {
                 <h1>Hola, {primerNombre}</h1>
                 <p class="hero-lead">Ventas, inventario y alertas del día en un solo vistazo.</p>
                 <p class="hero-meta">{usuarioNombre} · {rolEtiqueta}</p>
+                {activoHasta && (
+                    <p class="system-pay-note">
+                        Sistema activo hasta <strong>{activoHasta}</strong>
+                    </p>
+                )}
                 <EmpresaInfo />
             </div>
 
@@ -180,6 +189,24 @@ const fechaHoy = new Intl.DateTimeFormat('es-VE', {
         color: #6b7280;
         font-size: 0.82rem;
         font-weight: 600;
+    }
+
+    .system-pay-note {
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.65rem;
+        border-radius: 999px;
+        background: rgba(var(--accent-rgb), 0.08);
+        border: 1px solid rgba(var(--accent-rgb), 0.18);
+        color: var(--accent-brand);
+        font-size: 0.78rem;
+        font-weight: 500;
+    }
+
+    .system-pay-note strong {
+        font-weight: 700;
     }
 
     .quick-actions {

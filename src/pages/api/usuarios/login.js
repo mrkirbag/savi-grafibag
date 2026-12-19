@@ -3,11 +3,29 @@ import { db } from '../db.js';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import { ACCIONES, registrarBitacora } from '@/utils/bitacora.js';
+import { CLEAR_TOKEN_COOKIE, obtenerEstadoSystemPay } from '@/utils/systemPay.js';
 dotenv.config();
 
 const SESION_SEGUNDOS = 30 * 24 * 60 * 60; // 30 días para app de escritorio local
 
-export async function POST({ request }) {
+export async function POST({ request, locals }) {
+    const estadoSistema = locals?.systemPay || (await obtenerEstadoSystemPay(db));
+    if (estadoSistema?.suspendido) {
+        return new Response(
+            JSON.stringify({
+                error: estadoSistema.mensaje,
+                suspendido: true,
+            }),
+            {
+                status: 403,
+                headers: {
+                    'Set-Cookie': CLEAR_TOKEN_COOKIE,
+                    'Content-Type': 'application/json',
+                    'Cache-Control': 'no-store',
+                },
+            }
+        );
+    }
 
     const { usuario, clave } = await request.json();
 

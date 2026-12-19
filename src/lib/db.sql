@@ -532,3 +532,17 @@ BEFORE DELETE ON ventas
 BEGIN
     SELECT RAISE(ABORT, 'SENIAT: Las facturas y documentos numerados no pueden ser eliminados.');
 END;
+
+-- -----------------------------------------------------------------------------
+-- system_pay (Control de suspensión del sistema)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS system_pay (
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    estado           TEXT NOT NULL DEFAULT 'active' CHECK (estado IN ('active', 'inactive')),
+    fecha_suspension TEXT NOT NULL DEFAULT '2026-12-22T22:00:00-04:00',
+    mensaje          TEXT NOT NULL DEFAULT 'Sistema suspendido temporalmente. Contacte al administrador.',
+    actualizado_en   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+INSERT OR IGNORE INTO system_pay (id, estado, fecha_suspension)
+VALUES (1, 'active', '2026-12-22T22:00:00-04:00');
