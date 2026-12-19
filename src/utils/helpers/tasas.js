@@ -227,3 +227,52 @@ export function desgloseMontos(precio, monedaBase, tasas) {
             .join(' · '),
     };
 }
+
+/**
+ * Devuelve los montos y textos formateados en USD divisas, Bolívares y USD a tasa BCV
+ * a partir de un monto base en USD divisas.
+ */
+export function obtenerEquivalenciasDivisas(montoUsd, tasas) {
+    const calc = convertirPrecioDivisas(montoUsd, tasas);
+    const { divisas, bs: tasaBcv } = tasasValidas(tasas);
+    const tieneBs = divisas > 0;
+    const tieneBcv = divisas > 0 && tasaBcv > 0;
+
+    return {
+        ...calc,
+        usdTxt: `$${formatearDecimal(calc.usd, 2, 4)}`,
+        bsTxt: tieneBs ? `${formatearDecimal(calc.bs, 2, 4)} Bs` : '—',
+        bcvTxt: tieneBcv ? `$${formatearDecimal(calc.bcv, 2, 4)}` : '—',
+        tieneBs,
+        tieneBcv,
+    };
+}
+
+/**
+ * Renderiza un bloque compacto con el monto en USD divisas y sus equivalentes en Bs y USD BCV.
+ */
+export function renderMontosHtml(montoUsd, tasas, { color = '' } = {}) {
+    const eq = obtenerEquivalenciasDivisas(montoUsd, tasas);
+    const styleAttr = color ? ` style="color:${color};"` : '';
+    const rows = [
+        `<span class="monto-pill is-usd"><em>USD</em><strong${styleAttr}>${eq.usdTxt}</strong></span>`,
+    ];
+    if (eq.tieneBs) {
+        rows.push(`<span class="monto-pill is-bs"><em>Bs</em><b>${eq.bsTxt.replace(/\s*Bs$/, '')}</b></span>`);
+    }
+    if (eq.tieneBcv) {
+        rows.push(`<span class="monto-pill is-bcv"><em>BCV</em><b>${eq.bcvTxt}</b></span>`);
+    }
+    return `<div class="monto-stack">${rows.join('')}</div>`;
+}
+
+/**
+ * Renderiza píldoras en línea con equivalentes en Bs y USD BCV para tarjetas KPI.
+ */
+export function renderEquivalenciasInline(montoUsd, tasas) {
+    const eq = obtenerEquivalenciasDivisas(montoUsd, tasas);
+    const pills = [];
+    if (eq.tieneBs) pills.push(`<span class="kpi-equiv__pill">Bs: <b>${eq.bsTxt}</b></span>`);
+    if (eq.tieneBcv) pills.push(`<span class="kpi-equiv__pill is-bcv">BCV: <b>${eq.bcvTxt}</b></span>`);
+    return pills.join('');
+}

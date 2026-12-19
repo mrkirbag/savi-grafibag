@@ -27,7 +27,7 @@ const fechaHoy = new Date()
         <article class="cxp-stat">
             <p class="eyebrow">Total por Pagar</p>
             <strong id="statPorPagar">$0.00</strong>
-            <small id="statPorPagarSec">—</small>
+            <div class="kpi-equiv" id="statPorPagarSec"></div>
         </article>
         <article class="cxp-stat">
             <p class="eyebrow">Proveedores con Deuda</p>
@@ -37,7 +37,7 @@ const fechaHoy = new Date()
         <article class="cxp-stat">
             <p class="eyebrow">Total Abonado</p>
             <strong id="statAbonado">$0.00</strong>
-            <small>Histórico en compras a crédito</small>
+            <div class="kpi-equiv" id="statAbonadoSec"></div>
         </article>
     </section>
 
@@ -94,14 +94,17 @@ const fechaHoy = new Date()
                 <div>
                     <span>Deuda Total</span>
                     <strong id="modalDeudaTotal">$0.00</strong>
+                    <div class="kpi-equiv" id="modalDeudaTotalEquiv"></div>
                 </div>
                 <div>
                     <span>Total Abonado</span>
                     <strong id="modalAbonado">$0.00</strong>
+                    <div class="kpi-equiv" id="modalAbonadoEquiv"></div>
                 </div>
                 <div>
                     <span>Saldo Pendiente</span>
                     <strong id="modalSaldo" style="color: #dc2626;">$0.00</strong>
+                    <div class="kpi-equiv" id="modalSaldoEquiv"></div>
                 </div>
             </div>
 
@@ -192,7 +195,11 @@ const fechaHoy = new Date()
 
 <script>
     // @ts-nocheck
-    import { formatearDecimal } from '@/utils/helpers/tasas.js';
+    import {
+        formatearDecimal,
+        renderMontosHtml,
+        renderEquivalenciasInline,
+    } from '@/utils/helpers/tasas.js';
     import { noRegistros, mostrarError, mostrarMensaje } from "@/utils/helpers/mensajes.js";
     import { obtenerTasas } from "@/utils/helpers/cambioMoneda.js";
     import { formatearFecha } from "@/utils/helpers/formateoFecha.js";
@@ -207,6 +214,7 @@ const fechaHoy = new Date()
         const statPorPagarSec = document.getElementById("statPorPagarSec");
         const statProveedores = document.getElementById("statProveedores");
         const statAbonado = document.getElementById("statAbonado");
+        const statAbonadoSec = document.getElementById("statAbonadoSec");
 
         const overlayCxp = document.getElementById("overlayCxp");
         const btnCerrarModalCxp = document.getElementById("btnCerrarModalCxp");
@@ -233,9 +241,13 @@ const fechaHoy = new Date()
             statProveedores.textContent = String(conDeuda);
             statAbonado.textContent = `$${formatearDecimal(totalAbonado, 2, 4)}`;
 
-            const partes = [];
-            if (tasas.tasa_divisas > 0) partes.push(`${formatearDecimal(totalPendiente * tasas.tasa_divisas, 2, 4)} Bs`);
-            statPorPagarSec.textContent = partes.join(" · ") || "USD";
+            statPorPagarSec.innerHTML =
+                renderEquivalenciasInline(totalPendiente, tasas) || "<small>USD</small>";
+            if (statAbonadoSec) {
+                statAbonadoSec.innerHTML =
+                    renderEquivalenciasInline(totalAbonado, tasas) ||
+                    "<small>Histórico en compras a crédito</small>";
+            }
         }
 
         function renderTabla() {
@@ -277,10 +289,10 @@ const fechaHoy = new Date()
                         <strong>${p.total_compras}</strong> compra(s)
                         ${p.compras_pendientes > 0 ? `<br/><small style="color:#b45309;">${p.compras_pendientes} pendiente(s)</small>` : ""}
                     </td>
-                    <td data-label="Total Deuda">$${formatearDecimal(p.total_deuda_usd, 2, 4)}</td>
-                    <td data-label="Abonado">$${formatearDecimal(p.total_abonado_usd, 2, 4)}</td>
+                    <td data-label="Total Deuda">${renderMontosHtml(p.total_deuda_usd, tasas)}</td>
+                    <td data-label="Abonado">${renderMontosHtml(p.total_abonado_usd, tasas)}</td>
                     <td data-label="Saldo Pendiente">
-                        <strong style="color:${tieneDeuda ? "#dc2626" : "#15803d"};">$${formatearDecimal(p.saldo_pendiente_usd, 2, 4)}</strong>
+                        ${renderMontosHtml(p.saldo_pendiente_usd, tasas, { color: tieneDeuda ? "#dc2626" : "#15803d" })}
                     </td>
                     <td data-label="Estado">${badge}</td>
                 `;
@@ -321,8 +333,11 @@ const fechaHoy = new Date()
             document.getElementById("modalProvNombre").textContent = p.proveedor.toUpperCase();
             document.getElementById("modalProvRif").textContent = p.proveedor_rif ? `RIF: ${p.proveedor_rif}` : "Sin RIF registrado";
             document.getElementById("modalDeudaTotal").textContent = `$${formatearDecimal(p.total_deuda_usd, 2, 4)}`;
+            document.getElementById("modalDeudaTotalEquiv").innerHTML = renderEquivalenciasInline(p.total_deuda_usd, tasas);
             document.getElementById("modalAbonado").textContent = `$${formatearDecimal(p.total_abonado_usd, 2, 4)}`;
+            document.getElementById("modalAbonadoEquiv").innerHTML = renderEquivalenciasInline(p.total_abonado_usd, tasas);
             document.getElementById("modalSaldo").textContent = `$${formatearDecimal(p.saldo_pendiente_usd, 2, 4)}`;
+            document.getElementById("modalSaldoEquiv").innerHTML = renderEquivalenciasInline(p.saldo_pendiente_usd, tasas);
 
             const tbCompras = document.getElementById("modalListaCompras");
             tbCompras.innerHTML = "";
@@ -335,9 +350,9 @@ const fechaHoy = new Date()
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
                     <td><strong>${docLabel}</strong><br/><small>${formatearFecha(c.fecha)}</small></td>
-                    <td>$${formatearDecimal(c.monto_total, 2, 4)}</td>
-                    <td>$${formatearDecimal(c.monto_abonado, 2, 4)}</td>
-                    <td><strong style="color:${c.saldo_pendiente > 0.01 ? "#dc2626" : "#15803d"};">$${formatearDecimal(c.saldo_pendiente, 2, 4)}</strong></td>
+                    <td>${renderMontosHtml(c.monto_total, tasas)}</td>
+                    <td>${renderMontosHtml(c.monto_abonado, tasas)}</td>
+                    <td>${renderMontosHtml(c.saldo_pendiente, tasas, { color: c.saldo_pendiente > 0.01 ? "#dc2626" : "#15803d" })}</td>
                     <td><a href="/compras/${c.id}" style="color:var(--accent-brand); font-weight:700;">Ver</a></td>
                 `;
                 tbCompras.appendChild(tr);
@@ -362,7 +377,7 @@ const fechaHoy = new Date()
                         <td>${formatearFecha(a.fecha)}</td>
                         <td>${doc}</td>
                         <td>${a.metodo || "—"}</td>
-                        <td><strong>$${formatearDecimal(a.monto, 2, 4)}</strong></td>
+                        <td>${renderMontosHtml(a.monto, tasas)}</td>
                         <td>${a.monto_recibido > 0 ? `${formatearDecimal(a.monto_recibido, 2, 4)} ${a.moneda}` : "—"}</td>
                         <td>${a.observacion || "—"}</td>
                     `;
@@ -489,6 +504,11 @@ const fechaHoy = new Date()
         gap: 0.85rem;
         align-items: center;
         justify-content: space-between;
+    }
+
+    #theadCxp th,
+    :global(#tbodyCxp td) {
+        padding: 0.7rem 0.6rem;
     }
 
     :global(.badge-pendiente) {

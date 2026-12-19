@@ -1536,4 +1536,114 @@ const titulo = empresa.nombre || "Sistema de inventario";
 	.chart-panel {
 		width: 100%;
 	}
+
+	.monto-stack {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.22rem;
+		min-width: 0;
+		max-width: 100%;
+		line-height: 1.15;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.monto-pill {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.45rem;
+		padding: 0.16rem 0.42rem;
+		border-radius: 6px;
+		font-size: 0.72rem;
+		white-space: nowrap;
+	}
+
+	.monto-pill em {
+		font-style: normal;
+		font-size: 0.62rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		flex-shrink: 0;
+	}
+
+	.monto-pill.is-usd {
+		background: rgba(16, 185, 129, 0.1);
+		border: 1px solid rgba(16, 185, 129, 0.28);
+	}
+
+	.monto-pill.is-usd em {
+		color: #065f46;
+	}
+
+	.monto-pill.is-usd strong {
+		font-size: 0.8rem;
+		font-weight: 800;
+		color: #111827;
+	}
+
+	.monto-pill.is-bs {
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+	}
+
+	.monto-pill.is-bs em {
+		color: #64748b;
+	}
+
+	.monto-pill.is-bs b {
+		font-weight: 700;
+		color: #1e293b;
+	}
+
+	.monto-pill.is-bcv {
+		background: rgba(90, 0, 0, 0.06);
+		border: 1px solid rgba(90, 0, 0, 0.18);
+	}
+
+	.monto-pill.is-bcv em {
+		color: #7f1d1d;
+	}
+
+	.monto-pill.is-bcv b {
+		font-weight: 700;
+		color: #5a0000;
+	}
+
+	.kpi-equiv {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		margin-top: 0.2rem;
+	}
+
+	.kpi-equiv__pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.18rem 0.5rem;
+		border-radius: 999px;
+		background: #f3f4f6;
+		border: 1px solid #e5e7eb;
+		font-size: 0.74rem;
+		font-weight: 600;
+		color: #374151;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.kpi-equiv__pill b {
+		font-weight: 800;
+		color: #111827;
+	}
+
+	.kpi-equiv__pill.is-bcv {
+		background: rgba(90, 0, 0, 0.06);
+		border-color: rgba(90, 0, 0, 0.18);
+		color: #5a0000;
+	}
+
+	.kpi-equiv__pill.is-bcv b {
+		color: #5a0000;
+	}
 </style>

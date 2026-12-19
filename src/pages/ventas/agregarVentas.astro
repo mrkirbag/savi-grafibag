@@ -436,10 +436,43 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                 </p>
 
                 <!-- Desglose Fiscal Completo -->
-                <div class="total-box checkout-total">
+                <div class="total-box checkout-total" id="checkoutTotalBox">
                     <p class="total-box_label" id="lblTituloLiquidacion">
                         Resumen de Nota de Entrega en Divisas (Sin IVA)
                     </p>
+                    <div
+                        class="nota-entrega-summary"
+                        id="notaEntregaSummary"
+                        style="display:none;"
+                    >
+                        <div class="nota-entrega-card is-primary">
+                            <span class="nota-entrega-card__label"
+                                >Pagando en Divisas</span
+                            >
+                            <strong
+                                class="nota-entrega-card__value"
+                                id="notaTotalDivisas">$0.00 USD</strong
+                            >
+                        </div>
+                        <div class="nota-entrega-card">
+                            <span class="nota-entrega-card__label"
+                                >En Bolívares</span
+                            >
+                            <strong
+                                class="nota-entrega-card__value"
+                                id="notaTotalBs">0.00 Bs</strong
+                            >
+                        </div>
+                        <div class="nota-entrega-card is-bcv">
+                            <span class="nota-entrega-card__label"
+                                >En Dólares (BCV)</span
+                            >
+                            <strong
+                                class="nota-entrega-card__value"
+                                id="notaTotalBcv">$0.00 USD</strong
+                            >
+                        </div>
+                    </div>
                     <div class="fiscal-breakdown">
                         <div class="fiscal-row" id="filaBaseGravada" style="display:none;">
                             <span>Base Imponible Gravada:</span>
@@ -476,7 +509,10 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
                             id="separadorFiscal"
                             style="display:none; border:none; border-top:1px dashed rgba(90, 0, 0, 0.3); margin: 0.45rem 0;"
                         />
-                        <div class="fiscal-row fiscal-row--total">
+                        <div
+                            class="fiscal-row fiscal-row--total"
+                            id="filaTotalPrincipal"
+                        >
                             <span id="lblTotalAPagar">TOTAL NOTA DE ENTREGA (DIVISAS):</span>
                             <strong id="totalDeVenta">—</strong>
                         </div>
@@ -722,6 +758,10 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
         box-shadow: 0 18px 28px rgba(90, 0, 0, 0.14);
     }
 
+    .checkout-total.is-nota {
+        width: min(100%, 660px);
+    }
+
     .total-box_label {
         margin: 0 0 0.65rem;
         font-size: 0.76rem;
@@ -729,6 +769,57 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
         letter-spacing: 0.1em;
         text-transform: uppercase;
         color: #5a0000;
+    }
+
+    .nota-entrega-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.7rem;
+    }
+
+    .nota-entrega-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid rgba(90, 0, 0, 0.14);
+    }
+
+    .nota-entrega-card.is-primary {
+        background: rgba(255, 255, 255, 0.94);
+        border-color: rgba(16, 185, 129, 0.38);
+    }
+
+    .nota-entrega-card.is-bcv {
+        background: rgba(255, 255, 255, 0.86);
+        border-color: rgba(90, 0, 0, 0.22);
+    }
+
+    .nota-entrega-card__label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #5a0000;
+    }
+
+    .nota-entrega-card.is-primary .nota-entrega-card__label {
+        color: #065f46;
+    }
+
+    .nota-entrega-card__value {
+        font-size: 1.2rem;
+        font-weight: 800;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        color: #0f172a;
+        word-break: break-word;
+    }
+
+    .nota-entrega-card.is-primary .nota-entrega-card__value {
+        color: #065f46;
     }
 
     .fiscal-breakdown {
@@ -834,9 +925,14 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             grid-template-columns: 1fr;
         }
 
-        .checkout-total {
+        .checkout-total,
+        .checkout-total.is-nota {
             width: 100%;
             margin-left: 0;
+        }
+
+        .nota-entrega-summary {
+            grid-template-columns: 1fr;
         }
     }
 
@@ -1755,9 +1851,19 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             "lblRefSecundaria",
         ) as HTMLElement;
 
+        const checkoutTotalBox = document.getElementById("checkoutTotalBox");
+        const notaEntregaSummary = document.getElementById("notaEntregaSummary");
+        const notaTotalDivisas = document.getElementById("notaTotalDivisas");
+        const notaTotalBs = document.getElementById("notaTotalBs");
+        const notaTotalBcv = document.getElementById("notaTotalBcv");
+        const filaTotalPrincipal = document.getElementById("filaTotalPrincipal");
+
         if (esNota) {
             totalDeVenta = totalDivisasUsd;
+            const calcDiv = convertirPrecioDivisas(totalDivisasUsd, tasasVenta);
+            const tDivisas = Number(tasasVenta?.tasa_divisas) || 0;
 
+            checkoutTotalBox?.classList.add("is-nota");
             if (lblTituloLiquidacion)
                 lblTituloLiquidacion.textContent =
                     "Resumen de Nota de Entrega en Divisas (Sin IVA)";
@@ -1766,29 +1872,36 @@ const fechaCompleta = `${ano}-${mes}-${dia}`;
             if (filaIva) filaIva.style.display = "none";
             if (filaRetencion) filaRetencion.style.display = "none";
             if (separadorFiscal) separadorFiscal.style.display = "none";
-            if (filaRefSecundaria) {
-                const tDivisas = Number(tasasVenta?.tasa_divisas) || 0;
-                if (tDivisas > 0) {
-                    const totalBsNota = redondearBS(totalDivisasUsd * tDivisas);
-                    if (lblRefSecundaria) lblRefSecundaria.textContent = "Equivalente en Bs:";
-                    const resumenRefDivisas = document.getElementById("resumenRefDivisas") as HTMLElement;
-                    if (resumenRefDivisas) resumenRefDivisas.textContent = `${formatearDecimal(totalBsNota, 2, 4)} Bs`;
-                    filaRefSecundaria.style.display = "flex";
-                } else {
-                    filaRefSecundaria.style.display = "none";
-                }
-            }
+            if (filaRefSecundaria) filaRefSecundaria.style.display = "none";
+            if (filaTotalPrincipal) filaTotalPrincipal.style.display = "none";
+
+            if (notaEntregaSummary) notaEntregaSummary.style.display = "grid";
+            if (notaTotalDivisas)
+                notaTotalDivisas.textContent = `$${formatearDecimal(calcDiv.usd, 2, 4)} USD`;
+            if (notaTotalBs)
+                notaTotalBs.textContent =
+                    tDivisas > 0
+                        ? `${formatearDecimal(calcDiv.bs, 2, 4)} Bs`
+                        : "—";
+            if (notaTotalBcv)
+                notaTotalBcv.textContent =
+                    tDivisas > 0 && tBcv > 0
+                        ? `$${formatearDecimal(calcDiv.bcv, 2, 4)} USD`
+                        : "—";
 
             if (lblTotalAPagar)
                 lblTotalAPagar.textContent = "TOTAL NOTA DE ENTREGA (DIVISAS):";
             (
                 document.getElementById("totalDeVenta") as HTMLElement
-            ).textContent = `$${formatearDecimal(totalDivisasUsd, 2, 4)} USD`;
+            ).textContent = `$${formatearDecimal(calcDiv.usd, 2, 4)} USD`;
 
             renderPagosVenta();
             return;
         }
 
+        checkoutTotalBox?.classList.remove("is-nota");
+        if (notaEntregaSummary) notaEntregaSummary.style.display = "none";
+        if (filaTotalPrincipal) filaTotalPrincipal.style.display = "flex";
         if (lblTituloLiquidacion)
             lblTituloLiquidacion.textContent = "Resumen de Factura";
         if (filaBaseGravada) filaBaseGravada.style.display = "flex";
