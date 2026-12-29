@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
     usuario TEXT    NOT NULL UNIQUE,
     clave   TEXT    NOT NULL,
     rol     TEXT    NOT NULL CHECK (rol IN ('admin', 'empleado')),
-    nombre  TEXT    NOT NULL
+    nombre  TEXT    NOT NULL,
+    estatus TEXT    NOT NULL DEFAULT 'activo' CHECK (estatus IN ('activo', 'inactivo'))
 );
 
 -- -----------------------------------------------------------------------------

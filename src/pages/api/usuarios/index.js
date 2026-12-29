@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { verificarToken } from '@/utils/auth';
 import { ACCIONES, registrarBitacora } from '@/utils/bitacora.js';
+import { ensureFiscalSchema } from '@/utils/ensureFiscalSchema.js';
 
 export async function GET({ request }) {
 
@@ -14,7 +15,10 @@ export async function GET({ request }) {
     }
 
     try {
-        const usuarios = await db.execute('SELECT id, usuario, rol, nombre FROM usuarios ORDER BY id ASC');
+        await ensureFiscalSchema(db);
+        const usuarios = await db.execute(
+            "SELECT id, usuario, rol, nombre FROM usuarios WHERE COALESCE(estatus, 'activo') = 'activo' ORDER BY id ASC"
+        );
 
         // Si no hay usuarios, retornar un mensaje de error
         if (!usuarios || !usuarios.rows || usuarios.rows.length === 0) {
@@ -63,8 +67,10 @@ export async function DELETE({ request }) {
             });
         }
 
+        await ensureFiscalSchema(db);
+
         const objetivo = await db.execute(
-            'SELECT id, usuario, nombre, rol FROM usuarios WHERE id = ?',
+            "SELECT id, usuario, nombre, rol FROM usuarios WHERE id = ? AND COALESCE(estatus, 'activo') = 'activo'",
             [id]
         );
         const fila = objetivo.rows?.[0];
@@ -80,15 +86,7 @@ export async function DELETE({ request }) {
             'SELECT COUNT(*) AS total FROM movimientos_inventario WHERE usuario_id = ?',
             [id]
         );
-
-        if (Number(movimientos.rows?.[0]?.total ?? 0) > 0) {
-            return new Response(JSON.stringify({
-                error: 'No se puede eliminar el usuario porque tiene movimientos de inventario registrados',
-            }), {
-                status: 409,
-                headers: { 'Content-Type': 'application/json' }
-            });
-        }
+        const tieneMovimientos = Number(movimientos.rows?.[0]?.total ?? 0) > 0;
 
         await registrarBitacora(db, {
             usuario,
@@ -98,15 +96,27 @@ export async function DELETE({ request }) {
             detalle: `${fila.nombre} (${fila.usuario}) · ${fila.rol}`,
         });
 
-        await db.execute('UPDATE bitacora SET usuario_id = NULL WHERE usuario_id = ?', [id]);
-
-        const result = await db.execute('DELETE FROM usuarios WHERE id = ?', [id]);
-
-        if (result.rowsAffected === 0) {
-            return new Response(JSON.stringify({ error: 'Usuario no encontrado' }), {
-                status: 404,
+        if (tieneMovimientos) {
+            await db.execute("UPDATE usuarios SET estatus = 'inactivo' WHERE id = ?", [id]);
+            return new Response(JSON.stringify({ mensaje: 'Usuario eliminado correctamente' }), {
+                status: 200,
                 headers: { 'Content-Type': 'application/json' }
             });
+        }
+
+        try {
+            await db.execute('UPDATE bitacora SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            const result = await db.execute('DELETE FROM usuarios WHERE id = ?', [id]);
+
+            if (result.rowsAffected === 0) {
+                return new Response(JSON.stringify({ error: 'Usuario no encontrado' }), {
+                    status: 404,
+                    headers: { 'Content-Type': 'application/json' }
+                });
+            }
+        } catch (fkError) {
+            // Si alguna otra tabla referencia al usuario, desactivar en lugar de fallar
+            await db.execute("UPDATE usuarios SET estatus = 'inactivo' WHERE id = ?", [id]);
         }
 
         return new Response(JSON.stringify({ mensaje: 'Usuario eliminado correctamente' }), {

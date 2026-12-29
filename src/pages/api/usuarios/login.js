@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import { ACCIONES, registrarBitacora } from '@/utils/bitacora.js';
 import { CLEAR_TOKEN_COOKIE, obtenerEstadoSystemPay } from '@/utils/systemPay.js';
+import { ensureFiscalSchema } from '@/utils/ensureFiscalSchema.js';
 dotenv.config();
 
 const SESION_SEGUNDOS = 30 * 24 * 60 * 60; // 30 días para app de escritorio local
@@ -29,12 +30,20 @@ export async function POST({ request, locals }) {
 
     const { usuario, clave } = await request.json();
 
+    await ensureFiscalSchema(db);
     const result = await db.execute('SELECT * FROM usuarios WHERE usuario = ?', [usuario]);
     const user = result?.rows?.[0];
 
     if (!user) {
         return new Response(JSON.stringify({ error: 'Usuario o clave incorrectos' }), {
             status: 401,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
+    if (String(user.estatus || 'activo').toLowerCase() !== 'activo') {
+        return new Response(JSON.stringify({ error: 'Esta cuenta ha sido desactivada. Contacte al administrador.' }), {
+            status: 403,
             headers: { 'Content-Type': 'application/json' },
         });
     }

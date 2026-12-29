@@ -15,6 +15,7 @@ async function addColumnSafe(client, table, column, definition) {
 
 export async function runFiscalMigration(client = db) {
     // 1. Tasas y Retenciones
+    await addColumnSafe(client, 'usuarios', 'estatus', "TEXT NOT NULL DEFAULT 'activo'");
     await addColumnSafe(client, 'tasa', 'bs', 'REAL NOT NULL DEFAULT 0');
     await addColumnSafe(client, 'tasa', 'iva_porcentaje', 'REAL NOT NULL DEFAULT 16');
     await addColumnSafe(client, 'tasa', 'retencion_iva_porcentaje', 'REAL NOT NULL DEFAULT 75');
