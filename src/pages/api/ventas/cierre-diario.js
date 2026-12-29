@@ -21,6 +21,9 @@ export async function GET({ request }) {
     if (!usuario) {
         return new Response(JSON.stringify({ error: 'No autorizado' }), { status: 401, headers: jsonHeaders });
     }
+    if (usuario.rol !== 'admin') {
+        return new Response(JSON.stringify({ error: 'Acceso denegado' }), { status: 403, headers: jsonHeaders });
+    }
 
     try {
         await ensureFiscalSchema(db);

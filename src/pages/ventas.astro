@@ -87,9 +87,11 @@ const fechaActual = new Date().toLocaleDateString("es-VE", {
                 <a class="btn-add" id="btnExportarExcelVentas">Exportar a Excel</a>
             </div>
 
-            <div class="btn-add_container" id="cierreDiarioContainer" style="background: linear-gradient(135deg, #0f766e, #0d9488);">
-                <a class="btn-add" id="btnCierreDiario">Cierre Diario</a>
-            </div>
+            {esAdmin && (
+                <div class="btn-add_container" id="cierreDiarioContainer" style="background: linear-gradient(135deg, #0f766e, #0d9488);">
+                    <a class="btn-add" id="btnCierreDiario">Cierre Diario</a>
+                </div>
+            )}
         </div>
 
         <div class="filtro-fecha">
